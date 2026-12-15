@@ -207,6 +207,53 @@ theorem findMoveCosted_steps_le {vs : List V} {d i : ℕ} {C : Finset V} :
     simp only [↓reduceIte]
     omega
 
+/-- Stage zero already computes the closed neighborhood of B for E3. Keep the
+first witness for each reached outside vertex so final attachment can reuse it. -/
+def witnessEdges (G : SimpleGraph V) [DecidableRel G.Adj] (vs : List V) (B : Finset V) : Finset (V × V) :=
+  ((vs.filter (fun v => decide (v ∉ B))).filterMap fun w =>
+    (vs.find? fun u => decide (u ∈ B ∧ G.Adj u w)).map (fun u => (u,w))).toFinset
+
+omit [Fintype V] in
+theorem mem_witnessEdges {vs : List V} (hv : ∀ v, v ∈ vs) {B : Finset V} {u w : V} :
+    (u,w) ∈ witnessEdges G vs B ↔ w ∉ B ∧
+      (vs.find? fun v => decide (v ∈ B ∧ G.Adj v w)) = some u := by
+  simp [witnessEdges, List.mem_filterMap, hv, Option.map_eq_some_iff]
+
+theorem witnessEdges_cover {vs : List V} (hv : ∀ v, v ∈ vs) (B : Finset V) :
+    B ∪ (witnessEdges G vs B).image Prod.snd = covered G B := by
+  ext w
+  simp only [mem_union, mem_image, mem_covered]
+  constructor
+  · rintro (hw | ⟨⟨u,v⟩,he,rfl⟩)
+    · exact .inl hw
+    · have hu := ((mem_witnessEdges hv).mp he).2
+      exact .inr ⟨u, of_decide_eq_true (List.find?_some (p := fun t => decide (t ∈ B ∧ G.Adj t v)) hu)⟩
+  · rintro (hw | ⟨u,hu,ha⟩)
+    · exact .inl hw
+    · by_cases hw : w ∈ B
+      · exact .inl hw
+      · cases hf : vs.find? (fun v => decide (v ∈ B ∧ G.Adj v w)) with
+        | some v => exact .inr ⟨(v,w),(mem_witnessEdges hv).mpr ⟨hw,hf⟩, rfl⟩
+        | none => exact ((List.find?_eq_none.mp hf) u (hv u) (decide_eq_true ⟨hu,ha⟩)).elim
+
+def findMoveWithParents (G : SimpleGraph V) [DecidableRel G.Adj] (vs : List V)
+    (d i : ℕ) (C : Finset V) : (Option (Move V) × ℕ) × Finset (V × V) :=
+  if i = 0 then
+    let B := covered G C
+    let parents := witnessEdges G vs B
+    let Q := B ∪ parents.image Prod.snd
+    let scan := scanCandidates vs.length (Move.legalWith G B Q (outsideCap d 0) (beta d 0) true)
+      (stageCandidates vs true)
+    ((scan.1, 2 * vs.length ^ 2 + scan.2), parents)
+  else (findMoveCosted G vs d i C, ∅)
+
+@[simp] theorem findMoveWithParents_fst {vs : List V} (hv : ∀ v, v ∈ vs) (d i : ℕ) (C : Finset V) :
+    (findMoveWithParents G vs d i C).1 = findMoveCosted G vs d i C := by
+  by_cases hi : i = 0
+  · subst i
+    simp [findMoveWithParents, findMoveCosted, witnessEdges_cover hv]
+  · simp [findMoveWithParents, hi]
+
 /-- Expansion order is stored in reverse for constant-time insertion. -/
 structure SearchState (V : Type*) where
   core : Finset V
@@ -268,7 +315,7 @@ theorem Move.gain {S : SearchState V} {d i : ℕ} {m : Move V} (hd : 7 ≤ d)
     (hm : m.Legal G S.core (outsideCap d i) (beta d i) (i == 0)) :
     Efficient G (stageP d i) (stageQ i) S.core (m.apply S).core ∧
       (covered G S.core).card < (covered G (m.apply S).core).card := by
-  obtain ⟨ha, hb⟩ := stage_budget (i := i) hd
+  obtain ⟨ha, hb⟩ := stage_budget (i := i) (by omega : 3 ≤ d)
   cases m with
   | e1 l w =>
     have hg := e1_gain (l := l) hm.2.1
@@ -301,17 +348,19 @@ structure StageRun (V : Type*) where
   state : SearchState V
   scans : ℕ
   steps : ℕ
+  parents : Finset (V × V) := ∅
 
 def runStage (G : SimpleGraph V) [DecidableRel G.Adj] (vs : List V) (d i : ℕ) :
     ℕ → SearchState V → StageRun V
-  | 0, S => ⟨S, 0, 0⟩
+  | 0, S => ⟨S, 0, 0, ∅⟩
   | fuel + 1, S =>
-    let scan := findMoveCosted G vs d i S.core
+    let data := findMoveWithParents G vs d i S.core
+    let scan := data.1
     match scan.1 with
-    | none => ⟨S, 1, scan.2⟩
+    | none => ⟨S, 1, scan.2, data.2⟩
     | some move =>
       let result := runStage G vs d i fuel (move.apply S)
-      ⟨result.state, result.scans + 1, scan.2 + move.applyCost + result.steps⟩
+      ⟨result.state, result.scans + 1, scan.2 + move.applyCost + result.steps, result.parents⟩
 
 theorem runStage_spec {vs : List V} (hv : ∀ v, v ∈ vs) {d i fuel : ℕ} {r : V}
     (hd : 7 ≤ d) (hmin : ∀ v, d ≤ G.degree v) {S : SearchState V} (hh : History G r S)
@@ -326,7 +375,7 @@ theorem runStage_spec {vs : List V} (hv : ∀ v, v ∈ vs) {d i fuel : ℕ} {r :
   induction fuel generalizing S with
   | zero => omega
   | succ fuel ih =>
-    simp only [runStage]
+    simp only [runStage, findMoveWithParents_fst hv]
     have hscan_le : (findMoveCosted G vs d i S.core).2 ≤ scanCostBound vs.length :=
       findMoveCosted_steps_le
     cases hres : (findMoveCosted G vs d i S.core).1 with
@@ -355,5 +404,22 @@ theorem runStage_spec {vs : List V} (hv : ∀ v, v ∈ vs) {d i fuel : ℕ} {r :
       · omega
       · rw [Nat.add_mul, Nat.one_mul]
         omega
+
+theorem runStage_zero_parents {vs : List V} (hv : ∀ v, v ∈ vs) {d : ℕ} (hd : 7 ≤ d)
+    (hmin : ∀ v, d ≤ G.degree v) (fuel : ℕ) (S : SearchState V)
+    (hf : Fintype.card V - (covered G S.core).card < fuel) :
+    let out := runStage G vs d 0 fuel S
+    out.parents = witnessEdges G vs (covered G out.state.core) := by
+  induction fuel generalizing S with
+  | zero => omega
+  | succ fuel ih =>
+    simp only [runStage, findMoveWithParents_fst hv]
+    split
+    · simp [findMoveWithParents]
+    · rename_i m hm
+      have hg := (m.gain hd hmin (findMoveCosted_legal hm)).2
+      have hle := card_le_card (subset_univ (covered G (m.apply S).core))
+      rw [card_univ] at hle
+      exact ih _ (by omega)
 
 end ManyLeaves

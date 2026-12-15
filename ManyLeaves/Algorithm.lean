@@ -83,7 +83,7 @@ def runStages (G : SimpleGraph V) [DecidableRel G.Adj] (vs : List V) (d : ℕ) (
   | k + 1 =>
     let prev := runStages G vs d r k
     let cur := runStage G vs d (k + 1) (vs.length + 1) prev.state
-    ⟨cur.state, prev.scans + cur.scans, prev.steps + cur.steps⟩
+    ⟨cur.state, prev.scans + cur.scans, prev.steps + cur.steps, prev.parents⟩
 
 theorem runStages_spec {vs : List V} (hv : ∀ v, v ∈ vs) (hlen : vs.length = Fintype.card V)
     {d : ℕ} (hd : 7 ≤ d) (hmin : ∀ v, d ≤ G.degree v) (r : V) (k : ℕ) :
@@ -122,6 +122,19 @@ theorem runStages_spec {vs : List V} (hv : ∀ v, v ∈ vs) (hlen : vs.length = 
     · rw [Nat.add_mul]
       omega
 
+theorem runStages_parents {vs : List V} (hv : ∀ v, v ∈ vs)
+    (hlen : vs.length = Fintype.card V) {d : ℕ} (hd : 7 ≤ d)
+    (hmin : ∀ v, d ≤ G.degree v) (r : V) (k : ℕ) :
+    let B := covered G (runStages G vs d r 0).state.core
+    (runStages G vs d r k).parents = witnessEdges G vs B ∧
+      B ⊆ covered G (runStages G vs d r k).state.core := by
+  induction k with
+  | zero =>
+    exact ⟨runStage_zero_parents hv hd hmin _ _ (by rw [hlen]; omega), Subset.rfl⟩
+  | succ k ih =>
+    have hs := (runStages_spec hv hlen hd hmin r (k+1)).2.2.1 k le_rfl
+    exact ⟨ih.1, ih.2.trans (covered_mono hs.grows)⟩
+
 /-- Complete output of the executable spanning-tree construction, including
 separate cost accounting for initialization, stage search, tree replay, and final attachment. -/
 structure AlgorithmOutput (V : Type*) where
@@ -140,7 +153,7 @@ def AlgorithmOutput.totalSteps {V : Type*} (out : AlgorithmOutput V) : ℕ :=
 1. Choose a maximum-degree root `r`.
 2. Run stages `0, ..., I_δ` via deterministic move search (`E1`, `E2`, and at stage 0, `E3`).
 3. Replay the recorded expansion sequence to build the partial tree.
-4. Attach each remaining outside vertex to its first adjacent vertex in the partial tree. -/
+4. Attach remaining outside vertices using the neighbors recorded at the end of stage zero. -/
 def constructManyLeavesTree (G : SimpleGraph V) [DecidableRel G.Adj]
     (vs : List V) (default : V) (d : ℕ) : AlgorithmOutput V :=
   let n := vs.length
@@ -148,7 +161,7 @@ def constructManyLeavesTree (G : SimpleGraph V) [DecidableRel G.Adj]
   let r := rootRes.1
   let stageOut := runStages G vs d r (lastStage d)
   let replayRes := replayCosted G n r stageOut.state.order
-  let finalRes := completeTreeCosted G vs r replayRes.1
+  let finalRes := attachFromWitnesses replayRes.1 stageOut.parents
   { root := r
     edges := finalRes.1.edges
     scans := stageOut.scans
@@ -187,7 +200,7 @@ private theorem poly_bound {n : ℕ} (hn : 8 ≤ n) :
     omega
   omega
 
-/-- Output correctness and polynomial-time complexity for `constructManyLeavesTree`. -/
+/-- Output correctness and polynomial query-cost bound for `constructManyLeavesTree`. -/
 theorem constructManyLeavesTree_spec {vs : List V} (hv : ∀ v, v ∈ vs)
     (hlen : vs.length = Fintype.card V) (default : V) {d : ℕ} (hd : 7 ≤ d)
     (hG : G.Connected) (hmin : ∀ v, d ≤ G.degree v) :
@@ -203,7 +216,7 @@ theorem constructManyLeavesTree_spec {vs : List V} (hv : ∀ v, v ∈ vs)
       out.scans ≤ n ∧
       out.stageSteps ≤ out.scans * (scanCostBound n + 3) ∧
       out.replaySteps ≤ 3 * n ^ 2 ∧
-      out.attachSteps ≤ n ^ 2 + n ∧
+      out.attachSteps ≤ n ∧
       out.totalSteps ≤ 5 * n ^ 4 + 6 * n ^ 3 + 6 * n ^ 2 + 4 * n ∧
       out.totalSteps ≤ 6 * n ^ 4 := by
   have hne : vs ≠ [] := by
@@ -214,18 +227,25 @@ theorem constructManyLeavesTree_spec {vs : List V} (hv : ∀ v, v ∈ vs)
   set r := (maxDegreeRoot G vs default).1
   obtain ⟨hh, h0, hnext, hscans, hord, hstageSteps⟩ :=
     runStages_spec (G := G) hv hlen hd hmin r (lastStage d)
-  obtain ⟨dom, hbound⟩ := certified_stages hd hG hmin r
+  obtain ⟨dom, hbound⟩ := certified_stages (by omega : 3 ≤ d) hG hmin r
     (fun i => (runStages G vs d r i).state.core) h0 hnext
   obtain ⟨hTvalid, hTseen, hTtail⟩ := hh.replay_spec
   have hreplay_eq := replayCosted_fst (G := G) vs.length r
     (runStages G vs d r (lastStage d)).state.order
   have hreplay_cost := replayCosted_snd (G := G) vs.length r
     (runStages G vs d r (lastStage d)).state.order
-  have hcomplete_eq := completeTreeCosted_fst (G := G) hv r
-    (replayCosted G vs.length r (runStages G vs d r (lastStage d)).state.order).1
-  have hcomplete_cost := completeTreeCosted_snd_le (G := G) vs r
-    (replayCosted G vs.length r (runStages G vs d r (lastStage d)).state.order).1
-  obtain ⟨hle, htree, hleaves⟩ := completeTree_spec hv hTvalid hTseen hTtail hh.core.root_mem dom
+  let B := covered G (runStages G vs d r 0).state.core
+  let st := runStages G vs d r (lastStage d)
+  let T := replay G r st.state.order
+  have ⟨hcache,hsub⟩ := runStages_parents hv hlen hd hmin r (lastStage d)
+  have domB : ∀ w, w ∈ covered G B := stage_zero_covers_twice h0.core h0.exhausted hG
+  have parent_mem (w : V) (hw : w ∈ univ \ T.seen) :
+      finalParent G vs r B w ∈ T.seen ∧ G.Adj (finalParent G vs r B w) w := by
+    have hsub' : B ⊆ T.seen := hTseen.symm ▸ hsub
+    have hp := finalParent_spec hv r domB w (mem_sdiff.mpr ⟨mem_univ _,
+      fun h => (mem_sdiff.mp hw).2 (hsub' h)⟩)
+    exact ⟨hsub' hp.1,hp.2⟩
+  obtain ⟨hle, htree, hleaves⟩ := attachParents_spec hTvalid hTseen hTtail hh.core.root_mem _ parent_mem
   have hcov_r : d + 1 ≤ (covered G {r}).card :=
     Nat.add_le_add_right (hmin r) 1 |>.trans card_covered_singleton_ge
   have hcov_end : (covered G (runStages G vs d r (lastStage d)).state.core).card ≤ Fintype.card V := by
@@ -244,12 +264,10 @@ theorem constructManyLeavesTree_spec {vs : List V} (hv : ∀ v, v ∈ vs)
     calc (runStages G vs d r (lastStage d)).state.order.length * Fintype.card V
         ≤ (3 * Fintype.card V) * Fintype.card V := Nat.mul_le_mul_right _ hord_le
       _ = 3 * (Fintype.card V * Fintype.card V) := by ring
-  have hattach_le : (completeTreeCosted G vs r
-      (replayCosted G vs.length r (runStages G vs d r (lastStage d)).state.order).1).2 ≤
-      Fintype.card V ^ 2 + Fintype.card V := by
-    rw [← hlen]
-    calc _ ≤ vs.length * (vs.length + 1) := hcomplete_cost
-      _ = vs.length ^ 2 + vs.length := by ring
+  have hattach_le : st.parents.card ≤ Fintype.card V := by
+    change (runStages G vs d r (lastStage d)).parents.card ≤ _
+    rw [hcache, ← hlen]
+    exact witnessEdges_card_le _ _
   have hstage_le_poly : (runStages G vs d r (lastStage d)).steps ≤
       5 * Fintype.card V ^ 4 + 6 * Fintype.card V ^ 3 + Fintype.card V ^ 2 + 3 * Fintype.card V := by
     rw [hlen] at hstageSteps
@@ -268,14 +286,13 @@ theorem constructManyLeavesTree_spec {vs : List V} (hv : ∀ v, v ∈ vs)
           4 * Fintype.card V := by
     change (maxDegreeRoot G vs default).2 + (runStages G vs d r (lastStage d)).steps +
         (replayCosted G vs.length r (runStages G vs d r (lastStage d)).state.order).2 +
-        (completeTreeCosted G vs r
-          (replayCosted G vs.length r (runStages G vs d r (lastStage d)).state.order).1).2 ≤ _
+        st.parents.card ≤ _
     omega
   have hedges_eq : (constructManyLeavesTree G vs default d).edges =
-      (completeTree G vs r (replay G r (runStages G vs d r (lastStage d)).state.order)).edges := by
+      (T.add (univ \ T.seen) (finalParent G vs r B)).edges := by
     unfold constructManyLeavesTree
     dsimp only
-    rw [hcomplete_eq, hreplay_eq]
+    rw [hreplay_eq, hcache, attachFromWitnesses_eq hv _ r (hTseen.symm ▸ hsub) domB]
   refine ⟨fun v => hmaxdeg v (hv v), ?_, hroot_eq, hscans_stage, hscans_le_n,
     by simpa [constructManyLeavesTree, hlen] using hstageSteps,
     hreplay_le, hattach_le, htotal_poly, htotal_poly.trans (poly_bound hn8)⟩
@@ -309,7 +326,7 @@ def constructTreeMatrix {n : ℕ} (hn : 0 < n) (M : AdjMatrix n) (d : ℕ) :
     AlgorithmOutput (Fin n) :=
   constructTreeFin hn M.toSimpleGraph d
 
-/-- Correctness and `O(n^4)` time bound on `Fin n` for any minimum degree bound `d ≥ 7`. -/
+/-- Correctness and `O(n^4)` query-cost bound on `Fin n` for any minimum degree bound `d ≥ 7`. -/
 theorem constructTreeFin_spec {n : ℕ} (hn : 0 < n) (G : SimpleGraph (Fin n)) [DecidableRel G.Adj]
     {d : ℕ} (hd : 7 ≤ d) (hG : G.Connected) (hmin : ∀ v, d ≤ G.degree v) :
     let out := constructTreeFin hn G d
@@ -325,7 +342,7 @@ theorem constructTreeFin_spec {n : ℕ} (hn : 0 < n) (G : SimpleGraph (Fin n)) [
   rw [Fintype.card_fin] at h
   exact ⟨h.1, h.2.1, h.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2⟩
 
-/-- Correctness and `O(n^4)` time bound for the Boolean adjacency-matrix entry point. -/
+/-- Correctness and `O(n^4)` query-cost bound for the Boolean adjacency-matrix entry point. -/
 theorem constructTreeMatrix_spec {n : ℕ} (hn : 0 < n) (M : AdjMatrix n)
     {d : ℕ} (hd : 7 ≤ d) (hG : M.toSimpleGraph.Connected)
     (hmin : ∀ v, d ≤ M.toSimpleGraph.degree v) :
@@ -339,7 +356,7 @@ theorem constructTreeMatrix_spec {n : ℕ} (hn : 0 < n) (M : AdjMatrix n)
       out.totalSteps ≤ 6 * n ^ 4 :=
   constructTreeFin_spec hn M.toSimpleGraph hd hG hmin
 
-/-- Constructive, polynomial-time version of Theorem 1 (minimum degree at least 7) on `Fin n`. -/
+/-- Constructive, query-costed version of Theorem 1 (minimum degree at least 7) on `Fin n`. -/
 theorem degree_seven_algorithm_spec {n : ℕ} (hn : 0 < n) (G : SimpleGraph (Fin n))
     [DecidableRel G.Adj] (hG : G.Connected) (hmin : ∀ v, 7 ≤ G.degree v) :
     let out := constructTreeFin hn G 7
@@ -356,7 +373,7 @@ theorem degree_seven_algorithm_spec {n : ℕ} (hn : 0 < n) (G : SimpleGraph (Fin
   rw [mul_comm _ (46189 : ℚ)] at hq
   exact_mod_cast hq
 
-/-- Constructive, polynomial-time version of Theorem 1 for a Boolean adjacency matrix. -/
+/-- Constructive, query-costed version of Theorem 1 for a Boolean adjacency matrix. -/
 theorem degree_seven_matrix_spec {n : ℕ} (hn : 0 < n) (M : AdjMatrix n)
     (hG : M.toSimpleGraph.Connected) (hmin : ∀ v, 7 ≤ M.toSimpleGraph.degree v) :
     let out := constructTreeMatrix hn M 7

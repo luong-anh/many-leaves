@@ -10,8 +10,11 @@ namespace ManyLeaves
 
 /-- Last stage, the ceiling of (2δ − 7) / 3 for δ ≥ 7. -/
 def lastStage (d : ℕ) := (2 * d - 5) / 3
+/-- The E1 threshold before subtracting the stage index. -/
+abbrev aDelta (d : ℕ) := (2 * d + 1) / 3
+
 /-- Maximum outside degree allowed by E1 at saturation, aδ − i − 1. -/
-def outsideCap (d i : ℕ) := (2 * d + 1) / 3 - i - 1
+def outsideCap (d i : ℕ) := aDelta d - i - 1
 /-- The ceiling of (2δ − 4 − 3i) / 6 on the valid stage range. -/
 def beta (d i : ℕ) := (2 * d + 1 - 3 * i) / 6
 def c (d i : ℕ) : ℚ := (beta d i : ℚ) / (d - outsideCap d i : ℕ)
@@ -56,18 +59,18 @@ theorem eta_paper_recurrence (d i : ℕ) :
     rw [sum_range_succ]
     linarith only [eta_balance d (i + 1), ih]
 
-theorem kappa_step {d i : ℕ} (hd : 7 ≤ d) (hi : i + 1 ≤ lastStage d) :
+theorem kappa_step {d i : ℕ} (hd : 3 ≤ d) (hi : i + 1 ≤ lastStage d) :
     kappa d i ≤ kappa d (i + 1) := by
   have hp (j : ℕ) (hj : j ≤ lastStage d) : 0 < outsideCap d j := by
-    unfold lastStage outsideCap at *; omega
+    unfold lastStage outsideCap aDelta at *; omega
   cases i with
   | zero =>
-    have h : 3 * outsideCap d 1 ≤ 2 * (d - 2) := by unfold outsideCap; omega
+    have h : 3 * outsideCap d 1 ≤ 2 * (d - 2) := by unfold outsideCap aDelta; omega
     have h₁ : 0 < d - 2 := by omega
     apply (div_le_div_iff₀ (by exact_mod_cast h₁) (by exact_mod_cast hp 1 hi)).mpr
     exact_mod_cast h
   | succ i =>
-    have h : outsideCap d (i + 2) ≤ outsideCap d (i + 1) := by unfold outsideCap; omega
+    have h : outsideCap d (i + 2) ≤ outsideCap d (i + 1) := by unfold outsideCap aDelta; omega
     exact div_le_div_of_nonneg_left (by decide) (by exact_mod_cast hp _ hi) (by exact_mod_cast h)
 
 end ManyLeaves

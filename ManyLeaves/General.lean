@@ -22,7 +22,7 @@ private theorem cost {C D : Finset V} {s t : ℕ} (hs : 0 < s)
   unfold y x
   linarith only [h']
 
-private theorem cut {d i : ℕ} {C : Finset V} {zero : Bool} (hd : 7 ≤ d)
+private theorem cut {d i : ℕ} {C : Finset V} {zero : Bool} (hd : 3 ≤ d)
     (hmin : ∀ v, d ≤ G.degree v) (hs : Exhausted G C (outsideCap d i) (beta d i) zero)
     (dom : ∀ v, v ∈ covered G (covered G C)) :
     (Fintype.card V : ℚ) ≤ x C + (1 + c d i) * y G C := by
@@ -32,7 +32,7 @@ private theorem cut {d i : ℕ} {C : Finset V} {zero : Bool} (hd : 7 ≤ d)
   have hC := card_le_card (subset_covered (G := G) C)
   have h' := (Nat.cast_le (α := ℚ)).mpr h
   push_cast [Nat.cast_sub hB, Nat.cast_sub hC] at h'
-  have hpos : 0 < d - outsideCap d i := by unfold outsideCap; omega
+  have hpos : 0 < d - outsideCap d i := by unfold outsideCap aDelta; omega
   have hp : (0:ℚ) < (d - outsideCap d i : ℕ) := by exact_mod_cast hpos
   unfold c y x
   rw [add_mul, div_mul_eq_mul_div]
@@ -45,11 +45,11 @@ private theorem cut {d i : ℕ} {C : Finset V} {zero : Bool} (hd : 7 ≤ d)
 @[expose] def stageP (d i : ℕ) := if i = 0 then d + 1 else outsideCap d i + 2
 @[expose] def stageQ (i : ℕ) := if i = 0 then 3 else 2
 
-theorem stage_budget {d i : ℕ} (hd : 7 ≤ d) :
+theorem stage_budget {d i : ℕ} (hd : 3 ≤ d) :
     stageP d i * 2 ≤ stageQ i * (outsideCap d i + 2) ∧
     stageP d i ≤ stageQ i * (beta d i + 1) := by
   by_cases h : i = 0 <;> simp only [stageP, stageQ, h, ite_true, ite_false] <;>
-    unfold outsideCap beta <;> omega
+    unfold outsideCap aDelta beta <;> omega
 
 structure StageResult (G : SimpleGraph V) [DecidableRel G.Adj] (r : V) (d i : ℕ)
     (C D : Finset V) : Prop where
@@ -60,7 +60,7 @@ structure StageResult (G : SimpleGraph V) [DecidableRel G.Adj] (r : V) (d i : �
 
 @[expose] def boundarySize (G : SimpleGraph V) [DecidableRel G.Adj] (C : Finset V) : ℚ := ((covered G C).card : ℚ) - (C.card : ℚ)
 
-theorem certified_stages {d : ℕ} (hd : 7 ≤ d) (hG : G.Connected)
+theorem certified_stages {d : ℕ} (hd : 3 ≤ d) (hG : G.Connected)
     (hmin : ∀ v, d ≤ G.degree v) (r : V) (C : ℕ → Finset V)
     (hzero : StageResult G r d 0 {r} (C 0))
     (hstage : ∀ i, i + 1 ≤ lastStage d → StageResult G r d (i + 1) (C i) (C (i + 1))) :
@@ -90,7 +90,7 @@ theorem certified_stages {d : ℕ} (hd : 7 ≤ d) (hG : G.Connected)
         simp only [x, card_singleton, Nat.cast_one]
         rw [div_mul_eq_mul_div, le_div_iff₀ (by exact_mod_cast (by omega : 0 < d - 2) : (0:ℚ)<(d - 2 : ℕ))]
         rw [Nat.cast_sub (by omega : 2 ≤ d)]
-        have hdq : (7:ℚ) ≤ d := by exact_mod_cast hd
+        have hdq : (3:ℚ) ≤ d := by exact_mod_cast hd
         linarith only [hdq, hsize]
       change x (C 0) - x {r} ≤ kappa d 0 * (y G (C 0) - y G {r}) at growth
       have hx : x (C 0) ≤ kappa d 0 * y G (C 0) := by linarith only [growth, hstart]
@@ -104,7 +104,7 @@ theorem certified_stages {d : ℕ} (hd : 7 ≤ d) (hG : G.Connected)
     | succ i ih =>
       obtain ⟨dom, hy, hcredit⟩ := ih (by omega)
       let s := outsideCap d (i + 1)
-      have hpos : 0 < s := by unfold s outsideCap lastStage at *; omega
+      have hpos : 0 < s := by unfold s outsideCap aDelta lastStage at *; omega
       obtain ⟨_, hCD, he, hs⟩ := hstage i hi
       change Efficient G (s + 2) 2 (C i) (C (i + 1)) at he
       have dom' := fun v => covered_mono (covered_mono hCD) (dom v)
@@ -126,7 +126,7 @@ theorem certified_stages {d : ℕ} (hd : 7 ≤ d) (hG : G.Connected)
 
 omit [DecidableEq V] in
 /-- Theorem 7, existence part, for any supplied lower bound on minimum degree. -/
-theorem general_many_leaves {d : ℕ} (hd : 7 ≤ d) (hG : G.Connected) (hmin : ∀ v, d ≤ G.degree v) :
+theorem general_many_leaves_of_three_le {d : ℕ} (hd : 3 ≤ d) (hG : G.Connected) (hmin : ∀ v, d ≤ G.degree v) :
     ∃ T : G.Subgraph, T.IsSpanning ∧ T.coe.IsTree ∧
       eta d (lastStage d) * Fintype.card V ≤ ((leaves T).card : ℚ) := by
   classical
@@ -151,5 +151,11 @@ theorem general_many_leaves {d : ℕ} (hd : 7 ≤ d) (hG : G.Connected) (hmin : 
   refine ⟨T, span, tree, hy.trans ?_⟩
   have h := (Nat.cast_le (α := ℚ)).mpr hT
   rwa [Nat.cast_sub (card_le_card (subset_covered _))] at h
+
+omit [DecidableEq V] in
+theorem general_many_leaves {d : ℕ} (hd : 7 ≤ d) (hG : G.Connected) (hmin : ∀ v, d ≤ G.degree v) :
+    ∃ T : G.Subgraph, T.IsSpanning ∧ T.coe.IsTree ∧
+      eta d (lastStage d) * Fintype.card V ≤ ((leaves T).card : ℚ) :=
+  general_many_leaves_of_three_le (by omega) hG hmin
 
 end ManyLeaves

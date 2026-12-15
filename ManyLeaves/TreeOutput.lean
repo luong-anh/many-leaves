@@ -296,32 +296,32 @@ theorem completeTreeCosted_snd_le (vs : List V) (r : V) (T : PartialTree V) :
     (completeTreeCosted G vs r T).2 ≤ vs.length * (vs.length + 1) :=
   attachOutsideCosted_steps_le vs r T.seen vs
 
-theorem completeTree_spec {vs : List V} (hv : ∀ v, v ∈ vs) {r : V} {C : Finset V}
-    {T : PartialTree V} (hT : T.Valid G r) (hseen : T.seen = covered G C)
-    (htail : ∀ e ∈ T.edges, e.1 ∈ C)
-    (hr : r ∈ C) (dom : ∀ v, v ∈ covered G (covered G C)) :
-    let E := (completeTree G vs r T).edges
+theorem finalParent_spec {vs : List V} (hv : ∀ v, v ∈ vs) (r : V) {B : Finset V}
+    (dom : ∀ v, v ∈ covered G B) (w : V) (hw : w ∈ univ \ B) :
+    finalParent G vs r B w ∈ B ∧ G.Adj (finalParent G vs r B w) w := by
+  have hn := (mem_sdiff.mp hw).2
+  obtain ⟨u,hu,ha⟩ := (mem_covered.mp (dom w)).resolve_left hn
+  unfold finalParent
+  cases hfind : vs.find? (fun u => decide (u ∈ B ∧ G.Adj u w)) with
+  | some a =>
+    simp only [Option.getD_some]
+    exact of_decide_eq_true (List.find?_some (p := fun a : V => decide (a ∈ B ∧ G.Adj a w)) hfind)
+  | none => exact ((List.find?_eq_none.mp hfind) u (hv u) (decide_eq_true ⟨hu,ha⟩)).elim
+
+theorem attachParents_spec {r : V} {C : Finset V} {T : PartialTree V}
+    (hT : T.Valid G r) (hseen : T.seen = covered G C)
+    (htail : ∀ e ∈ T.edges, e.1 ∈ C) (hr : r ∈ C) (parent : V → V)
+    (hp : ∀ w ∈ univ \ T.seen, parent w ∈ T.seen ∧ G.Adj (parent w) w) :
+    let E := (T.add (univ \ T.seen) parent).edges
     ∃ hle : outputGraph E ≤ G, (outputGraph E).IsTree ∧
       boundarySize G C ≤ ((leaves (G.toSubgraph (outputGraph E) hle)).card : ℚ) := by
   let Z := univ \ T.seen
-  let parent := finalParent G vs r T.seen
   let D := C ∪ Z.image parent
-  let F := completeTree G vs r T
-  have hp (w : V) (hw : w ∈ Z) : parent w ∈ T.seen ∧ G.Adj (parent w) w := by
-    have hn := (mem_sdiff.mp hw).2
-    obtain ⟨u,hu,ha⟩ := (mem_covered.mp (dom w)).resolve_left (hseen ▸ hn)
-    have hu' := hseen.symm ▸ hu
-    unfold parent finalParent
-    cases hfind : vs.find? (fun u => decide (u ∈ T.seen ∧ G.Adj u w)) with
-    | some a =>
-      simp only [Option.getD_some]
-
-      exact of_decide_eq_true (List.find?_some (p := fun a : V => decide (a ∈ T.seen ∧ G.Adj a w)) hfind)
-    | none => exact ((List.find?_eq_none.mp hfind) u (hv u) (decide_eq_true ⟨hu',ha⟩)).elim
+  let F := T.add Z parent
   have hF : F.Valid G r := hT.add_valid disjoint_sdiff hp
   have all : ∀ v, v ∈ F.seen := by
     intro v
-    simp [F, completeTree, PartialTree.add]
+    simp [F, Z, PartialTree.add]
   have hle : outputGraph F.edges ≤ G := by
     intro u v h
     rcases h.2 with he | he
@@ -360,5 +360,44 @@ theorem completeTree_spec {vs : List V} (hv : ∀ v, v ∈ vs) {r : V} {C : Fins
   unfold boundarySize
   have out := (Nat.cast_le (α := ℚ)).mpr result
   rwa [Nat.cast_sub hDC] at out
+
+theorem completeTree_spec {vs : List V} (hv : ∀ v, v ∈ vs) {r : V} {C : Finset V}
+    {T : PartialTree V} (hT : T.Valid G r) (hseen : T.seen = covered G C)
+    (htail : ∀ e ∈ T.edges, e.1 ∈ C)
+    (hr : r ∈ C) (dom : ∀ v, v ∈ covered G (covered G C)) :
+    let E := (completeTree G vs r T).edges
+    ∃ hle : outputGraph E ≤ G, (outputGraph E).IsTree ∧
+      boundarySize G C ≤ ((leaves (G.toSubgraph (outputGraph E) hle)).card : ℚ) :=
+  attachParents_spec hT hseen htail hr _ (finalParent_spec hv r (by rwa [hseen]))
+
+/-- Scan the recorded witnesses once, retaining exactly the still-outside children. -/
+def attachFromWitnesses (T : PartialTree V) (parents : Finset (V × V)) : PartialTree V × ℕ :=
+  (⟨univ, T.edges ∪ parents.filter (fun e => e.2 ∉ T.seen)⟩, parents.card)
+
+theorem attachFromWitnesses_eq {vs : List V} (hv : ∀ v, v ∈ vs) {B : Finset V} (T : PartialTree V) (r : V)
+    (hsub : B ⊆ T.seen) (hdom : ∀ w, w ∈ covered G B) :
+    (attachFromWitnesses T (witnessEdges G vs B)).1 =
+      T.add (univ \ T.seen) (finalParent G vs r B) := by
+  unfold attachFromWitnesses PartialTree.add
+  dsimp only
+  congr 1
+  · ext v; simp
+  · congr 1
+    ext ⟨u,w⟩
+    simp only [mem_filter, mem_witnessEdges hv, mem_image, mem_sdiff, mem_univ, true_and,
+      Prod.mk.injEq, exists_eq_right_right]
+    by_cases hw : w ∈ T.seen
+    · simp [hw]
+    · have hb : w ∉ B := fun h => hw (hsub h)
+      obtain ⟨v,hvB,ha⟩ := (mem_covered.mp (hdom w)).resolve_left hb
+      unfold finalParent
+      cases h : vs.find? (fun a => decide (a ∈ B ∧ G.Adj a w)) with
+      | some v => simp [hw,hb,eq_comm]
+      | none => exact ((List.find?_eq_none.mp h) v (hv v) (decide_eq_true ⟨hvB,ha⟩)).elim
+
+omit [Fintype V] in
+theorem witnessEdges_card_le (vs : List V) (B : Finset V) : (witnessEdges G vs B).card ≤ vs.length := by
+  unfold witnessEdges
+  exact (List.toFinset_card_le _).trans ((List.length_filterMap_le _ _).trans (List.length_filter_le ..))
 
 end ManyLeaves

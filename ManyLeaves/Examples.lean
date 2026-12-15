@@ -1,6 +1,6 @@
 module
 
-public import ManyLeaves.Algorithm
+public import ManyLeaves.PaperStages
 
 @[expose] public section
 open SimpleGraph Finset
@@ -133,7 +133,7 @@ theorem k8_algorithm_example :
       (univ.erase (0 : Fin 8)).image (fun w => ((0 : Fin 8), w)) := by
     unfold constructTreeMatrix constructTreeFin constructManyLeavesTree
     dsimp only
-    rw [hroot, completeTreeCosted_fst List.mem_finRange, replayCosted_fst, hstages.1]
+    rw [hroot, replayCosted_fst, hstages.1]
     have hrep : replay (completeMatrix 8).toSimpleGraph 0 [0] =
         ⟨univ, (univ.erase (0 : Fin 8)).image (fun w => ((0 : Fin 8), w))⟩ := by
       have hnb : (completeMatrix 8).toSimpleGraph.neighborFinset 0 \ {0} = univ.erase 0 := by
@@ -145,7 +145,7 @@ theorem k8_algorithm_example :
         by_cases hv : v = 0 <;> simp [hv]
       simp [replay, PartialTree.expand, PartialTree.add, hnb, hseen]
     rw [hrep]
-    simp [completeTree, PartialTree.add]
+    simp [attachFromWitnesses]
   have hcard : (constructTreeMatrix (Nat.zero_lt_succ 7) (completeMatrix 8) 7).edges.card = 7 := by
     rw [hedges, card_image_of_injective _ (fun _ _ h => congrArg Prod.snd h),
       card_erase_of_mem (mem_univ 0), card_univ, Fintype.card_fin]
@@ -379,8 +379,15 @@ theorem barbellShifted_algorithm_example :
   degree_seven_matrix_spec (by decide : 0 < 16) barbellShifted
     barbellShifted_connected barbellShifted_min_degree
 
+/-- Expanding 11 covers all remaining vertices. The attempted expansion of 8
+adds no child, leaving 8 among the fourteen degree-one vertices. -/
+theorem barbell_empty_expansion :
+    let T := replay barbellShifted.toSimpleGraph 3 [8, 11, 3]
+    8 ∈ T.leafSet ∧ T.leafSet.card = 14 ∧ T.nonleaves.card = 2 := by
+  decide +kernel
+
 /-- Three `K_8` cliques joined in a chain by bridges `(3, 8)` and `(9, 16)` on 24 vertices
-(diameter 5, exercising stage-0 `E3` moves as well as `E2` and max-degree root selection). -/
+(diameter 5; the deterministic search takes E1 moves (8, 9) and (16, 17)). -/
 def chain3K8 : AdjMatrix 24 where
   adj u v :=
     if u = v then false

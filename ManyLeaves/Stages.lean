@@ -152,6 +152,29 @@ theorem stage_zero_covers_twice {a b : ℕ} (hc : Core G r C) (hs : Exhausted G 
   obtain ⟨l, hl, hlu⟩ := (mem_covered.mp hu).resolve_left huB
   exact hw (hs.e3 rfl l hl d.fst hlu d.snd d.adj)
 
+/-- Lemma 4(b), counting neighbors on the unexpanded boundary. -/
+theorem outside_boundary_neighbors {δ a b : ℕ} {zero : Bool} (hmin : ∀ v, δ ≤ G.degree v)
+    (hdom : ∀ v, v ∈ covered G (covered G C)) (hs : Exhausted G C a b zero)
+    {w : V} (hwB : w ∉ covered G C) :
+    δ-a ≤ ((covered G C \ C).bipartiteAbove G.Adj w).card := by
+  let B := covered G C
+  let Y := B \ C
+  change δ-a ≤ (Y.bipartiteAbove G.Adj w).card
+  obtain ⟨l, hl, hlw⟩ := (mem_covered.mp (hdom w)).resolve_left hwB
+  have hcap := hs.e1 l hl w hwB hlw
+  have hsplit : G.neighborFinset w ⊆ Y.bipartiteAbove G.Adj w ∪ freshNeighbors G C w := by
+    intro x hx
+    have hwx := (G.mem_neighborFinset _ _).mp hx
+    by_cases h : x ∈ B
+    · apply mem_union_left
+      have hxC : x ∉ C := fun hxC => hwB (mem_covered.mpr (.inr ⟨x, hxC, hwx.symm⟩))
+      exact mem_filter.mpr ⟨mem_sdiff.mpr ⟨h, hxC⟩, hwx⟩
+    · exact mem_union_right _ (mem_sdiff.mpr ⟨hx, h⟩)
+  have hdegree := (card_le_card hsplit).trans (card_union_le ..)
+  rw [G.card_neighborFinset_eq_degree] at hdegree
+  have := hmin w
+  omega
+
 /-- Count edges from outside to the covered boundary, using the minimum degree hypothesis. -/
 theorem boundary_count {δ a b : ℕ} {zero : Bool} (hmin : ∀ v, δ ≤ G.degree v)
     (hdom : ∀ v, v ∈ covered G (covered G C)) (hs : Exhausted G C a b zero) :
@@ -159,22 +182,8 @@ theorem boundary_count {δ a b : ℕ} {zero : Bool} (hmin : ∀ v, δ ≤ G.degr
   let B := covered G C
   let Y := B \ C
   let Z := univ \ B
-  have hlo (w : V) (hw : w ∈ Z) : δ-a ≤ (Y.bipartiteAbove G.Adj w).card := by
-    have hwB := (mem_sdiff.mp hw).2
-    obtain ⟨l, hl, hlw⟩ := (mem_covered.mp (hdom w)).resolve_left hwB
-    have hcap := hs.e1 l hl w hwB hlw
-    have hsplit : G.neighborFinset w ⊆ Y.bipartiteAbove G.Adj w ∪ freshNeighbors G C w := by
-      intro x hx
-      have hwx := (G.mem_neighborFinset _ _).mp hx
-      by_cases h : x ∈ B
-      · apply mem_union_left
-        have hxC : x ∉ C := fun hxC => hwB (mem_covered.mpr (.inr ⟨x, hxC, hwx.symm⟩))
-        exact mem_filter.mpr ⟨mem_sdiff.mpr ⟨h, hxC⟩, hwx⟩
-      · exact mem_union_right _ (mem_sdiff.mpr ⟨hx, h⟩)
-    have hdegree := (card_le_card hsplit).trans (card_union_le ..)
-    rw [G.card_neighborFinset_eq_degree] at hdegree
-    have := hmin w
-    omega
+  have hlo (w : V) (hw : w ∈ Z) : δ-a ≤ (Y.bipartiteAbove G.Adj w).card :=
+    outside_boundary_neighbors hmin hdom hs (mem_sdiff.mp hw).2
   have hhi (l : V) (hl : l ∈ Y) : (Z.bipartiteBelow G.Adj l).card ≤ b := by
     apply le_trans _ (hs.e2 l (mem_sdiff.mp hl).1)
     apply card_le_card
