@@ -2,6 +2,8 @@
 
 A Lean 4 formalization of Sogol Jahanbekam's *Spanning Trees with Many Leaves in Graphs of Minimum Degree at Least 7*. Every finite connected simple graph on $n$ vertices with minimum degree at least seven has a spanning tree with at least $25200n/46189$ leaves. A leaf is a vertex of degree one in the tree. [Preprint, arXiv:2609.30354v1](https://arxiv.org/abs/2609.30354v1)
 
+The [local PDF](arxiv-2609.30354v1.pdf) is an unmodified copy of the preprint, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## What Lean checks
 
 - **Theorem 1.** `degree_seven_many_leaves` proves the existence bound. `degree_seven_matrix_spec` proves that the executable construction returns a tree meeting it. [Degree-seven theorem](ManyLeaves/DegreeSeven.lean) · [Algorithm](ManyLeaves/Algorithm.lean)
