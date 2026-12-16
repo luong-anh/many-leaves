@@ -1,0 +1,63 @@
+# Source locations refer to arXiv:2609.30354v1. Columns are label, environment, proved, direct dependencies.
+# 0 means stated or cited without a proof in this paper. A row records what the source asserts.
+# intro:best-known records the priority assertion; intro:all-improve records the abstract claim.
+# Introduction, lines 23–59. Labels supplied for prose, inherited results and comparisons.
+intro:domination	claim	0
+intro:linial	conjecture	0
+intro:sharpness	claim	0
+ext:kw3	claim	0
+ext:kw4	claim	0
+ext:gw5	claim	0
+ext:sim6	claim	0
+intro:random	claim	0
+intro:cwy	claim	0
+intro:failure	claim	1	intro:random
+intro:inherited	claim	1	ext:sim6
+intro:hardness	claim	0
+intro:best-known	claim	0
+intro:all-improve	claim	0
+# Lines 39–44 and 206. Corollary 8 supplies the deferred specialization.
+thm:7	theorem	1	thm:main,cor:seven,rem:cost
+intro:seven-table	claim	1	intro:inherited,thm:7,intro:linial
+# Algorithm prose, lines 65–97. The first expansion creates the star.
+alg:parent	claim	1
+alg:star	claim	1
+alg:expand	claim	1	alg:parent
+obs:inv	observation	1	alg:star,alg:parent,alg:expand
+alg:e3-leaf	claim	1	obs:inv
+alg:partition	claim	1
+alg:growth	claim	1	alg:expand
+alg:stage-cost	claim	1	alg:growth
+# Lines 97–105 use the forward reference to Lemma 4 and give the exact output census.
+alg:attach	claim	1	lem:struct
+alg:leaf-census	claim	1	alg:attach
+lem:final	lemma	1	alg:attach,alg:leaf-census
+# Lemma 4, lines 109–121. Stage zero uses a crossing edge and E3, later stages preserve domination.
+alg:stage-dom	claim	1	alg:e3-leaf
+lem:struct	lemma	1	obs:inv,alg:stage-dom
+# Lemma 5, lines 123–142. Each extension has a distinct gain estimate.
+gain:e1	claim	1	obs:inv,alg:expand
+gain:e2	claim	1	obs:inv,alg:expand
+gain:e3	claim	1	obs:inv,alg:expand
+gain:ceilings	claim	1
+lem:ratio	lemma	1	obs:inv,alg:star,gain:e1,gain:e2,gain:e3,gain:ceilings
+# Lemma 6, lines 144–157. Both sides count the same cut.
+eq:cut	equation	1	lem:struct
+lem:z	lemma	1	lem:struct,eq:cut
+# Theorem 7, lines 159–199. The intermediate displays and the induction are separate from eta's definition.
+rec:monotone	claim	1
+rec:strict	claim	1
+eq:base	equation	1	alg:partition,lem:ratio,lem:z
+eq:telescope	equation	1	lem:ratio
+eq:rec	equation	1	eq:telescope,lem:ratio,lem:z,alg:partition
+rec:stage-leaves	claim	1	eq:base,eq:rec,rec:monotone,rec:strict
+thm:main	theorem	1	rec:stage-leaves,lem:final,lem:ratio,lem:z
+# Corollaries 8 and 9 prove their results by evaluating the recurrence in their text.
+cor:seven	corollary	1	thm:main
+cor:table	corollary	1	thm:main
+# Remarks 10 and 11 share the theorem counter but have no TeX labels.
+rem:eight	claim	1	thm:main
+rem:small	remark	0
+rem:small-compare	claim	1	rem:small,ext:kw3,ext:kw4,ext:gw5,ext:sim6
+rem:height	claim	0
+rem:cost	remark	1	alg:stage-cost,alg:attach
