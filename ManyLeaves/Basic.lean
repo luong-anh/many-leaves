@@ -33,6 +33,13 @@ def covered (G : SimpleGraph V) [DecidableRel G.Adj] (C : Finset V) : Finset V :
 @[simp] theorem mem_covered {v : V} {C : Finset V} :
     v ∈ covered G C ↔ v ∈ C ∨ ∃ u ∈ C, G.Adj u v := by simp [covered]
 
+theorem covered_singleton (r : V) : covered G {r} = insert r (G.neighborFinset r) := by
+  ext v
+  simp
+
+@[simp] theorem card_covered_singleton (r : V) : (covered G {r}).card = G.degree r + 1 := by
+  rw [covered_singleton, card_insert_of_notMem (by simp), G.card_neighborFinset_eq_degree]
+
 theorem subset_covered (C : Finset V) : C ⊆ covered G C :=
   fun _ h => mem_covered.mpr (.inl h)
 
@@ -50,16 +57,17 @@ theorem Core.singleton (r : V) : Core G r {r} := by
     obtain rfl : v = r := by simpa using hv
     exact .refl _
 
+theorem Core.enlarge {r : V} {C D : Finset V} (hc : Core G r C) (hCD : C ⊆ D) (hD : D ⊆ covered G C) :
+    Core G r D := by
+  refine ⟨hCD hc.root_mem, ?_⟩
+  intro H h v hv
+  have old := hc.reach H (fun u hu w hw => h u (hCD hu) w (hCD hw))
+  rcases mem_covered.mp (hD hv) with hvC | ⟨u, hu, huv⟩
+  · exact old v hvC
+  · exact (old u hu).trans (h u (hCD hu) v hv huv).reachable
+
 theorem Core.insert {r w : V} {C : Finset V} (hC : Core G r C) (hw : w ∈ covered G C) :
-    Core G r (insert w C) := by
-  by_cases hin : w ∈ C
-  · simpa [Finset.insert_eq_of_mem hin] using hC
-  obtain ⟨u, hu, huw⟩ := (mem_covered.mp hw).resolve_left hin
-  refine ⟨mem_insert_of_mem hC.root_mem, ?_⟩
-  intro H hedge v hv
-  have old := hC.reach H (fun a ha b hb => hedge a (mem_insert_of_mem ha) b (mem_insert_of_mem hb))
-  rcases mem_insert.mp hv with rfl | hv
-  · exact (old u hu).trans (hedge u (mem_insert_of_mem hu) _ (mem_insert_self ..) huw).reachable
-  · exact old v hv
+    Core G r (insert w C) :=
+  hC.enlarge (subset_insert ..) (insert_subset hw (subset_covered _))
 
 end ManyLeaves

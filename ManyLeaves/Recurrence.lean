@@ -30,27 +30,22 @@ def eta (d : ℕ) : ℕ → ℚ
 theorem c_nonneg (d i : ℕ) : 0 ≤ c d i := by unfold c; positivity
 theorem kappa_nonneg (d i : ℕ) : 0 ≤ kappa d i := by cases i <;> unfold kappa <;> positivity
 
+theorem eta_den_pos (d i : ℕ) : 0 < 1 + c d i + kappa d i := by
+  linarith only [c_nonneg d i, kappa_nonneg d i]
+
 theorem eta_balance (d i : ℕ) :
     (1 + c d (i + 1) + kappa d (i + 1)) * eta d (i + 1) = (1 + c d i + kappa d (i + 1)) * eta d i := by
-  have h := c_nonneg d (i + 1)
-  have k := kappa_nonneg d (i + 1)
-  rw [eta, mul_comm, div_mul_cancel₀ _ (by linarith : 1 + c d (i + 1) + kappa d (i + 1) ≠ 0)]
+  rw [eta, mul_comm, div_mul_cancel₀ _ (eta_den_pos d (i + 1)).ne']
 
 theorem eta_zero_balance (d : ℕ) : (1 + c d 0 + kappa d 0) * eta d 0 = 1 := by
-  have h := c_nonneg d 0
-  have k := kappa_nonneg d 0
-  rw [eta, mul_comm, div_mul_cancel₀ _ (by linarith : 1 + c d 0 + kappa d 0 ≠ 0)]
+  rw [eta, mul_comm, div_mul_cancel₀ _ (eta_den_pos d 0).ne']
 
 /-- Equation of Theorem 7 for stage i + 1. The range indexes j = 1,..., i. -/
 theorem eta_paper_recurrence (d i : ℕ) :
     eta d (i + 1) = (1 + (kappa d 1 - kappa d 0) * eta d 0 +
       ∑ j ∈ range i, (kappa d (j + 2) - kappa d (j + 1)) * eta d (j + 1)) /
       (1 + c d (i + 1) + kappa d (i + 1)) := by
-  have pos (j : ℕ) : 0 < 1 + c d j + kappa d j := by
-    have := c_nonneg d j
-    have := kappa_nonneg d j
-    linarith
-  apply (eq_div_iff (pos _).ne').mpr
+  apply (eq_div_iff (eta_den_pos d _).ne').mpr
   induction i with
   | zero =>
     simp only [sum_range_zero, add_zero]

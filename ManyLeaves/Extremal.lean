@@ -40,7 +40,6 @@ theorem general_guaranteedLeaves {n d : ℕ} (hd : 3 ≤ d) (hn : d < n) :
   exact (Nat.le_ceil _).trans (by exact_mod_cast (Nat.le_findGreatest hmle hm :
     m ≤ guaranteedLeaves n d))
 
-
 /-- Theorem 1 in the extremal notation of the paper. -/
 theorem degree_seven_guaranteedLeaves {n : ℕ} (hn : 7 < n) :
     (25200 / 46189 : ℚ) * n ≤ (guaranteedLeaves n 7 : ℚ) := by
@@ -55,13 +54,9 @@ private theorem neighbor_of_leaf {n : ℕ} (hn : 3 ≤ n) {F : SimpleGraph (Fin 
   obtain ⟨_,_,uniqV⟩ := degree_eq_one_iff_existsUnique_adj.mp hv
   obtain ⟨_,_,uniqU⟩ := degree_eq_one_iff_existsUnique_adj.mp hu
   let pair : Finset (Fin n) := {u,v}
-  have hex : ∃ w, w ∉ pair := by
-    by_contra! hall
-    have heq := Finset.eq_univ_of_forall hall
-    have hs : pair.card ≤ 2 := Finset.card_insert_le .. |>.trans (by simp)
-    simp [heq] at hs
-    omega
-  obtain ⟨w,hw⟩ := hex
+  have size : pair.card ≤ 2 := (Finset.card_insert_le ..).trans (by simp)
+  obtain ⟨w, _, hw⟩ := Finset.exists_mem_notMem_of_card_lt_card
+    (show pair.card < (Finset.univ : Finset (Fin n)).card by simpa using size.trans_lt (by omega : 2 < n))
   obtain ⟨p⟩ := hc v w
   obtain ⟨e,_,ha,hb⟩ := p.exists_boundary_dart (pair : Set (Fin n)) (by simp [pair]) hw
   have hcases : e.fst = u ∨ e.fst = v := by simpa [pair] using ha

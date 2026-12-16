@@ -8,22 +8,16 @@ namespace ManyLeaves
 variable {V : Type*} [Fintype V] [DecidableEq V] {G : SimpleGraph V} [DecidableRel G.Adj]
 variable {r : V} {C D : Finset V}
 
-private theorem Core.enlarge (hc : Core G r C) (hCD : C ⊆ D) (hD : D ⊆ covered G C) :
-    Core G r D := by
-  refine ⟨hCD hc.root_mem, ?_⟩
-  intro H h v hv
-  have old := hc.reach H (fun u hu w hw => h u (hCD hu) w (hCD hw))
-  rcases mem_covered.mp (hD hv) with hvC | ⟨u, hu, huv⟩
-  · exact old v hvC
-  · exact (old u hu).trans (h u (hCD hu) v hv huv).reachable
+private theorem exists_parents (r : V) {B : Finset V} (dom : ∀ v, v ∈ covered G B) :
+    ∃ parent : V → V, ∀ v ∉ B, parent v ∈ B ∧ G.Adj (parent v) v := by
+  have witness (v : V) (hv : v ∉ B) := (mem_covered.mp (dom v)).resolve_left hv
+  exact ⟨fun v => if h : v ∈ B then r else (witness v h).choose,
+    fun v hv => by simpa only [dite_eq_right hv] using (witness v hv).choose_spec⟩
 
 /-- In a connected dominating core, every outside vertex can be made a leaf simultaneously. -/
 theorem tree_of_dominating_core (hc : Core G r C) (hdom : ∀ v, v ∈ covered G C) :
     ∃ T : G.Subgraph, T.IsSpanning ∧ T.coe.IsTree ∧ univ \ C ⊆ leaves T := by
-  have existsParent (v : V) (hv : v ∉ C) := (mem_covered.mp (hdom v)).resolve_left hv
-  let parent (v : V) := if hv : v ∈ C then r else Classical.choose (existsParent v hv)
-  have spec (v : V) (hv : v ∉ C) : parent v ∈ C ∧ G.Adj (parent v) v := by
-    simpa only [parent, dite_eq_right hv] using Classical.choose_spec (existsParent v hv)
+  obtain ⟨parent, spec⟩ := exists_parents r hdom
   let H : SimpleGraph V := {
     Adj := fun u v => G.Adj u v ∧ (u ∈ C ∨ parent u = v) ∧ (v ∈ C ∨ parent v = u)
     symm := ⟨fun _ _ h => ⟨h.1.symm, h.2.2, h.2.1⟩⟩
@@ -52,16 +46,24 @@ theorem tree_of_dominating_core (hc : Core G r C) (hdom : ∀ v, v ∈ covered G
     ⟨u, hu, fun w hw => (unique w hw).symm.trans (unique u hu)⟩
   simpa [leaves, T] using hd
 
+omit [DecidableRel G.Adj] in
+/-- Each outside vertex can cost at most one boundary leaf, its chosen parent. -/
+theorem boundary_leaves_of_parents {C B L : Finset V} (parent : V → V)
+    (leaves : univ \ (C ∪ (univ \ B).image parent) ⊆ L) : B.card - C.card ≤ L.card := by
+  have count := card_le_card leaves
+  have parents : ((univ \ B).image parent).card ≤ (univ \ B).card := card_image_le
+  have size := card_union_le C ((univ \ B).image parent)
+  simp only [card_sdiff_of_subset (subset_univ _), card_univ] at count parents
+  have := card_le_univ B
+  omega
+
 /-- Final attachment (Lemma 3), expressed using the boundary of the expanded core. -/
 theorem finish (hc : Core G r C) (hdom : ∀ v, v ∈ covered G (covered G C)) :
     ∃ T : G.Subgraph, T.IsSpanning ∧ T.coe.IsTree ∧
       (covered G C).card - C.card ≤ (leaves T).card := by
   let B := covered G C
   let Z := univ \ B
-  have existsParent (v : V) (hv : v ∉ B) := (mem_covered.mp (hdom v)).resolve_left hv
-  let parent (v : V) := if hv : v ∈ B then r else Classical.choose (existsParent v hv)
-  have spec (v : V) (hv : v ∉ B) : parent v ∈ B ∧ G.Adj (parent v) v := by
-    simpa only [parent, dite_eq_right hv] using Classical.choose_spec (existsParent v hv)
+  obtain ⟨parent, spec⟩ := exists_parents r hdom
   let D := C ∪ Z.image parent
   have hCD : C ⊆ D := subset_union_left
   have hDB : D ⊆ B := by
@@ -77,14 +79,6 @@ theorem finish (hc : Core G r C) (hdom : ∀ v, v ∈ covered G (covered G C)) :
           (mem_sdiff.mpr ⟨mem_univ v, hv⟩))
       exact mem_covered.mpr (.inr ⟨_, hp, (spec v hv).2⟩)
   obtain ⟨T, hspan, htree, hleaf⟩ := tree_of_dominating_core (hc.enlarge hCD hDB) dom
-  refine ⟨T, hspan, htree, ?_⟩
-  have hsize : D.card ≤ C.card + Z.card := (card_union_le ..).trans (Nat.add_le_add_left card_image_le _)
-  have hz : Z.card = Fintype.card V - B.card := by simp [Z, card_sdiff_of_subset (subset_univ _)]
-  have hT := card_le_card hleaf
-  rw [card_sdiff_of_subset (subset_univ _), card_univ] at hT
-  have hB := card_le_card (subset_univ B)
-  rw [card_univ] at hB
-  change B.card - C.card ≤ _
-  omega
+  exact ⟨T, hspan, htree, boundary_leaves_of_parents parent hleaf⟩
 
 end ManyLeaves

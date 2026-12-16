@@ -9,6 +9,12 @@ theorem degree_seven_stages :
     lastStage 7 = 3 ∧ eta 7 0 = 15 / 34 ∧ eta 7 1 = 105 / 221 ∧
     eta 7 2 = 2625 / 4862 ∧ eta 7 3 = 25200 / 46189 := by decide +kernel
 
+theorem degree_seven_bound_iff (n leaves : ℕ) :
+    eta 7 (lastStage 7) * n ≤ (leaves : ℚ) ↔ 25200 * n ≤ 46189 * leaves := by
+  rw [degree_seven_stages.1, degree_seven_stages.2.2.2.2, div_mul_eq_mul_div,
+    div_le_iff₀ (by decide), mul_comm (leaves : ℚ)]
+  exact_mod_cast Iff.rfl
+
 theorem degree_seven_parameters :
     aDelta 7 = 5 ∧
     [beta 7 0, beta 7 1, beta 7 2, beta 7 3] = [2, 2, 1, 1] ∧
@@ -70,11 +76,7 @@ private theorem eta_mono {d : ℕ} (hd : 7 ≤ d) : Monotone (eta d) := by
   have hc : c d (i+1) ≤ c d i := div_le_div₀ (by positivity) (by exact_mod_cast hnum)
     (by exact_mod_cast hden) (by exact_mod_cast hden')
   have he := eta_nonneg d i
-  have hpos : 0 < 1 + c d (i+1) + kappa d (i+1) := by
-    have := c_nonneg d (i+1)
-    have := kappa_nonneg d (i+1)
-    linarith
-  apply le_of_mul_le_mul_left _ hpos
+  apply le_of_mul_le_mul_left _ (eta_den_pos d (i+1))
   rw [eta_balance]
   exact mul_le_mul_of_nonneg_right (by linarith) he
 

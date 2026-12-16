@@ -9,32 +9,31 @@ open SimpleGraph Finset
 namespace ManyLeaves
 variable {V : Type*} [Fintype V] [DecidableEq V] {G : SimpleGraph V} [DecidableRel G.Adj]
 private abbrev x (C : Finset V) : ℚ := C.card
-private abbrev y (G : SimpleGraph V) [DecidableRel G.Adj] (C : Finset V) : ℚ :=
-  ((covered G C).card : ℚ) - x C
+@[expose] def boundarySize (G : SimpleGraph V) [DecidableRel G.Adj] (C : Finset V) : ℚ :=
+  ((covered G C).card : ℚ) - (C.card : ℚ)
 
 private theorem cost {C D : Finset V} {s t : ℕ} (hs : 0 < s)
     (h : Efficient G (s + t) t C D) :
-    x D - x C ≤ ((t : ℚ) / s) * (y G D - y G C) := by
+    x D - x C ≤ ((t : ℚ) / s) * (boundarySize G D - boundarySize G C) := by
   unfold Efficient at h
   have h' : ((s:ℚ) + t) * D.card + t * (covered G C).card ≤ ((s:ℚ) + t) * C.card + t * (covered G D).card := by
     exact_mod_cast h
   rw [div_mul_eq_mul_div, le_div_iff₀ (by exact_mod_cast hs : (0:ℚ)<s)]
-  unfold y x
+  unfold boundarySize x
   linarith only [h']
 
 private theorem cut {d i : ℕ} {C : Finset V} {zero : Bool} (hd : 3 ≤ d)
     (hmin : ∀ v, d ≤ G.degree v) (hs : Exhausted G C (outsideCap d i) (beta d i) zero)
     (dom : ∀ v, v ∈ covered G (covered G C)) :
-    (Fintype.card V : ℚ) ≤ x C + (1 + c d i) * y G C := by
+    (Fintype.card V : ℚ) ≤ x C + (1 + c d i) * boundarySize G C := by
   have h := boundary_count hmin dom hs
-  have hB := card_le_card (subset_univ (covered G C))
-  rw [card_univ] at hB
+  have hB := card_le_univ (covered G C)
   have hC := card_le_card (subset_covered (G := G) C)
   have h' := (Nat.cast_le (α := ℚ)).mpr h
   push_cast [Nat.cast_sub hB, Nat.cast_sub hC] at h'
   have hpos : 0 < d - outsideCap d i := by unfold outsideCap aDelta; omega
   have hp : (0:ℚ) < (d - outsideCap d i : ℕ) := by exact_mod_cast hpos
-  unfold c y x
+  unfold c boundarySize x
   rw [add_mul, div_mul_eq_mul_div]
   have hz : (Fintype.card V : ℚ) - (covered G C).card ≤
       (beta d i : ℚ) * ((covered G C).card - C.card) / (d - outsideCap d i : ℕ) := by
@@ -58,8 +57,6 @@ structure StageResult (G : SimpleGraph V) [DecidableRel G.Adj] (r : V) (d i : �
   efficient : Efficient G (stageP d i) (stageQ i) C D
   exhausted : Exhausted G D (outsideCap d i) (beta d i) (i == 0)
 
-@[expose] def boundarySize (G : SimpleGraph V) [DecidableRel G.Adj] (C : Finset V) : ℚ := ((covered G C).card : ℚ) - (C.card : ℚ)
-
 theorem certified_stages {d : ℕ} (hd : 3 ≤ d) (hG : G.Connected)
     (hmin : ∀ v, d ≤ G.degree v) (r : V) (C : ℕ → Finset V)
     (hzero : StageResult G r d 0 {r} (C 0))
@@ -69,8 +66,8 @@ theorem certified_stages {d : ℕ} (hd : 3 ≤ d) (hG : G.Connected)
   let n : ℚ := Fintype.card V
   let target (i : ℕ) := eta d i * n
   -- The second inequality retains the counting information needed at the next stage.
-  have stages (i : ℕ) (hi : i ≤ lastStage d) : (∀ v, v ∈ covered G (covered G (C i))) ∧ target i ≤ y G (C i) ∧
-      x (C i) + (1 + c d i + kappa d i) * target i ≤ n + kappa d i * y G (C i) := by
+  have stages (i : ℕ) (hi : i ≤ lastStage d) : (∀ v, v ∈ covered G (covered G (C i))) ∧ target i ≤ boundarySize G (C i) ∧
+      x (C i) + (1 + c d i + kappa d i) * target i ≤ n + kappa d i * boundarySize G (C i) := by
     induction i with
     | zero =>
       obtain ⟨hc, _, he, hs⟩ := hzero
@@ -80,25 +77,21 @@ theorem certified_stages {d : ℕ} (hd : 3 ≤ d) (hG : G.Connected)
         change Efficient G (d+1) 3 _ _ at he
         rwa [show d - 2 + 3 = d + 1 by omega]
       have growth := cost (by omega : 0 < d - 2) he'
-      have hn : G.neighborFinset r ⊆ covered G {r} := fun v hv =>
-        mem_covered.mpr (.inr ⟨r, mem_singleton_self _, (G.mem_neighborFinset _ _).mp hv⟩)
-      have initial := card_le_card hn
-      rw [G.card_neighborFinset_eq_degree] at initial
-      have hsize : (d:ℚ) ≤ (covered G {r}).card := by exact_mod_cast (hmin r).trans initial
-      have hstart : x ({r} : Finset V) ≤ kappa d 0 * y G {r} := by
-        unfold x y kappa
-        simp only [x, card_singleton, Nat.cast_one]
+      have hsize : (d:ℚ) ≤ (covered G {r}).card := by
+        rw [card_covered_singleton]
+        exact_mod_cast (hmin r).trans (Nat.le_succ _)
+      have hstart : x ({r} : Finset V) ≤ kappa d 0 * boundarySize G {r} := by
+        unfold x boundarySize kappa
+        simp only [card_singleton, Nat.cast_one]
         rw [div_mul_eq_mul_div, le_div_iff₀ (by exact_mod_cast (by omega : 0 < d - 2) : (0:ℚ)<(d - 2 : ℕ))]
         rw [Nat.cast_sub (by omega : 2 ≤ d)]
         have hdq : (3:ℚ) ≤ d := by exact_mod_cast hd
         linarith only [hdq, hsize]
-      change x (C 0) - x {r} ≤ kappa d 0 * (y G (C 0) - y G {r}) at growth
-      have hx : x (C 0) ≤ kappa d 0 * y G (C 0) := by linarith only [growth, hstart]
+      change x (C 0) - x {r} ≤ kappa d 0 * (boundarySize G (C 0) - boundarySize G {r}) at growth
+      have hx : x (C 0) ≤ kappa d 0 * boundarySize G (C 0) := by linarith only [growth, hstart]
       have bal : (1 + c d 0 + kappa d 0) * target 0 = n := by
         dsimp only [target]; rw [← mul_assoc, eta_zero_balance, one_mul]
-      have pos : 0 < 1 + c d 0 + kappa d 0 := by
-        have := c_nonneg d 0; have := kappa_nonneg d 0; linarith
-      refine ⟨dom, (le_of_mul_le_mul_left ?_ pos), by linarith only [hx, bal]⟩
+      refine ⟨dom, le_of_mul_le_mul_left ?_ (eta_den_pos d 0), by linarith only [hx, bal]⟩
       change n ≤ _ at hcensus
       linarith only [bal, hcensus, hx]
     | succ i ih =>
@@ -111,17 +104,15 @@ theorem certified_stages {d : ℕ} (hd : 3 ≤ d) (hG : G.Connected)
       have hcensus := cut hd hmin hs dom'
       change n ≤ _ at hcensus
       have growth := cost hpos he
-      change x (C (i+1)) - x (C i) ≤ kappa d (i+1) * (y G (C (i+1)) - y G (C i)) at growth
+      change x (C (i+1)) - x (C i) ≤ kappa d (i+1) * (boundarySize G (C (i+1)) - boundarySize G (C i)) at growth
       have credit := mul_nonneg (sub_nonneg.mpr (kappa_step hd hi)) (sub_nonneg.mpr hy)
       have bal : (1 + c d (i+1) + kappa d (i+1)) * target (i+1) =
           (1 + c d i + kappa d (i+1)) * target i := by
         dsimp only [target]; rw [← mul_assoc, eta_balance, mul_assoc]
       have hx : x (C (i+1)) + (1 + c d (i+1) + kappa d (i+1)) * target (i+1) ≤
-          n + kappa d (i+1) * y G (C (i+1)) := by
+          n + kappa d (i+1) * boundarySize G (C (i+1)) := by
         linarith only [bal, credit, hcredit, growth]
-      have pos : 0 < 1 + c d (i+1) + kappa d (i+1) := by
-        have := c_nonneg d (i+1); have := kappa_nonneg d (i+1); linarith
-      exact ⟨dom', le_of_mul_le_mul_left (by linarith only [hcensus, hx]) pos, hx⟩
+      exact ⟨dom', le_of_mul_le_mul_left (by linarith only [hcensus, hx]) (eta_den_pos d _), hx⟩
   exact ⟨(stages _ le_rfl).1, (stages _ le_rfl).2.1⟩
 
 omit [DecidableEq V] in

@@ -49,11 +49,9 @@ theorem efficient_of_gain {k m : ℕ} (hsize : D.card ≤ C.card + k)
   omega
 
 private theorem no_gain (hs : Stable G r p q C) (hd : Core G r D) (hsub : C ⊆ D)
-    {m : ℕ} (hm : 0 < m) (hg : (covered G C).card + m ≤ (covered G D).card)
-    (he : Efficient G p q C D) : False := by
-  have heq := eq_of_subset_of_card_le hsub (hs D hd hsub he)
-  subst D
-  omega
+    (gain : Efficient G p q C D ∧ (covered G C).card < (covered G D).card) : False := by
+  obtain rfl := eq_of_subset_of_card_le hsub (hs D hd hsub gain.1)
+  exact lt_irrefl _ gain.2
 
 private theorem fresh_subset {w : V} (hw : w ∈ D) : freshNeighbors G C w ⊆ covered G D := by
   intro v hv
@@ -101,6 +99,38 @@ theorem e3_gain {l u w : V} (hw : w ∉ covered G (covered G C)) :
   rw [card_insert_of_notMem (by simp), G.card_neighborFinset_eq_degree] at hg
   omega
 
+/-- Each affordable extension both meets the stage budget and strictly increases coverage. -/
+private theorem affordable_gain {k m : ℕ} (size : D.card ≤ C.card + k)
+    (gain : (covered G C).card + m ≤ (covered G D).card) (pos : 0 < m) (fit : p*k ≤ q*m) :
+    Efficient G p q C D ∧ (covered G C).card < (covered G D).card :=
+  ⟨efficient_of_gain size gain fit, by omega⟩
+
+theorem e1_affordable {l w : V} {a : ℕ} (hw : w ∉ covered G C)
+    (fresh : a < (freshNeighbors G C w).card) (fit : p*2 ≤ q*(a+2)) :
+    let D := insert w (insert l C)
+    Efficient G p q C D ∧ (covered G C).card < (covered G D).card := by
+  have := e1_gain (l := l) hw
+  have := card_insert_le l C
+  have := card_insert_le w (insert l C)
+  exact affordable_gain (by omega) (by omega) (by omega) fit
+
+theorem e2_affordable {l : V} {b : ℕ} (fresh : b < (freshNeighbors G C l).card)
+    (fit : p ≤ q*(b+1)) :
+    let D := insert l C
+    Efficient G p q C D ∧ (covered G C).card < (covered G D).card := by
+  have := e2_gain (G := G) (C := C) (l := l)
+  exact affordable_gain (card_insert_le ..) (m := b+1) (by omega) (by omega) (by simpa using fit)
+
+theorem e3_affordable {l u w : V} {δ : ℕ} (hw : w ∉ covered G (covered G C))
+    (degree : δ ≤ G.degree w) (fit : p*3 ≤ q*(δ+1)) :
+    let D := insert w (insert u (insert l C))
+    Efficient G p q C D ∧ (covered G C).card < (covered G D).card := by
+  have := e3_gain (l := l) (u := u) hw
+  have := card_insert_le l C
+  have := card_insert_le u (insert l C)
+  have := card_insert_le w (insert u (insert l C))
+  exact affordable_gain (by omega) (by omega) (by omega) fit
+
 /-- Conditions excluded when the stage has exhausted its legal moves. -/
 structure Exhausted (G : SimpleGraph V) [DecidableRel G.Adj] (C : Finset V)
     (a b : ℕ) (stageZero : Bool) : Prop where
@@ -116,27 +146,17 @@ theorem Stable.exhausted {a b δ : ℕ} {zero : Bool} (hc : Core G r C) (hs : St
   constructor
   · intro l hl
     by_contra! hn
-    have hg := e2_gain (G := G) (C := C) (l := l)
-    exact no_gain hs (hc.insert hl) (subset_insert l C) (m := b+1) (by omega) (by omega)
-      (efficient_of_gain (k := 1) (m := b+1) (card_insert_le ..) (by omega) (by simpa using hb))
+    exact no_gain hs (hc.insert hl) (subset_insert ..) (e2_affordable hn hb)
   · intro l hl w hw hlw
     by_contra! hn
-    have hg := e1_gain (l := l) hw
-    have h1 := card_insert_le l C
-    have h2 := card_insert_le w (insert l C)
-    exact no_gain hs (two_insert hc hl hlw) ((subset_insert l C).trans (subset_insert w _))
-      (m := a+2) (by omega) (by omega) (efficient_of_gain (k := 2) (m := a+2) (by omega) (by omega) ha)
+    exact no_gain hs (two_insert hc hl hlw) ((subset_insert l C).trans (subset_insert ..))
+      (e1_affordable hw hn ha)
   · intro hzero l hl u hlu w huw
     by_contra hw
     have hd := (two_insert hc hl hlu).insert
       (mem_covered.mpr (.inr ⟨u, mem_insert_self .., huw⟩))
-    have hg := e3_gain (l := l) (u := u) hw
-    have h1 := card_insert_le l C
-    have h2 := card_insert_le u (insert l C)
-    have h3 := card_insert_le w (insert u (insert l C))
-    have := hmin w
     exact no_gain hs hd (((subset_insert l C).trans (subset_insert u _)).trans (subset_insert w _))
-      (m := δ+1) (by omega) (by omega) (efficient_of_gain (k := 3) (m := δ+1) (by omega) (by omega) (hz hzero))
+      (e3_affordable hw (hmin w) (hz hzero))
 
 /-- E3 at stage zero brings every vertex within two edges of the expanded core. -/
 theorem stage_zero_covers_twice {a b : ℕ} (hc : Core G r C) (hs : Exhausted G C a b true)

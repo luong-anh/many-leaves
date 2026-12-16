@@ -62,18 +62,14 @@ theorem PartialTree.leaves_le_add {r : V} {T : PartialTree V} (hT : T.Valid G r)
   dsimp [kept] at ha
   omega
 
-
 private theorem boundary_subset_leaves {r : V} {S : SearchState V} (h : History G r S) :
     covered G S.core \ S.core ⊆ (replay G r S.order).leafSet := by
   obtain ⟨valid, seen, tail⟩ := h.replay_spec
   intro v hv
   obtain ⟨hvB,hvC⟩ := mem_sdiff.mp hv
   have hvT := seen.symm ▸ hvB
-  obtain ⟨u,hu,huniq⟩ := valid.child v (fun he => hvC (he ▸ h.core.root_mem)) hvT
-  refine mem_filter.mpr ⟨hvT, degree_eq_one_iff_existsUnique_adj.mpr ⟨u, ?_, ?_⟩⟩
-  · exact ⟨(valid.edge _ hu).2.2.ne.symm, .inr hu⟩
-  · intro w hw
-    exact huniq w (hw.2.resolve_left (fun he => hvC (tail _ he)))
+  exact mem_filter.mpr ⟨hvT, valid.degree_one_of_no_children
+    (fun he => hvC (he ▸ h.core.root_mem)) hvT (fun w e => hvC (tail (v,w) e))⟩
 
 /-- Attempted expansions which left the vertex a leaf. Such vertices stay leaves
 through all later search stages, since all their neighbors have been seen. -/
@@ -121,13 +117,12 @@ private theorem leaf_partition {r : V} {S : SearchState V} (h : History G r S) :
   have partition : (replay G r S.order).leafSet =
       (covered G S.core \ S.core) ∪ expandedLeaves G r S := by
     ext v
-    constructor
-    · intro hv
-      by_cases hc : v ∈ S.core
-      · exact mem_union_right _ (mem_inter.mpr ⟨hc,hv⟩)
-      · exact mem_union_left _ (mem_sdiff.mpr ⟨h.replay_spec.2.1 ▸ (mem_filter.mp hv).1,hc⟩)
-    · intro hv
-      exact (mem_union.mp hv).elim (fun hb => boundary_subset_leaves h hb) (fun hs => (mem_inter.mp hs).2)
+    have boundary : v ∈ covered G S.core \ S.core → v ∈ (replay G r S.order).leafSet :=
+      fun hv => boundary_subset_leaves h hv
+    have seen : v ∈ (replay G r S.order).leafSet → v ∈ covered G S.core :=
+      fun hv => h.replay_spec.2.1 ▸ (mem_filter.mp hv).1
+    simp only [expandedLeaves, mem_union, mem_inter, mem_sdiff] at *
+    tauto
   rw [partition, card_union_of_disjoint, card_sdiff_of_subset (subset_covered _)]
   exact disjoint_left.mpr fun _ hb hs => (mem_sdiff.mp hb).2 (mem_inter.mp hs).1
 
@@ -144,7 +139,6 @@ theorem completeTree_preserves_leaves {vs : List V} (hv : ∀ v, v ∈ vs) {r : 
     T.leafSet.card ≤ (completeTree G vs r T).leafSet.card :=
   PartialTree.leaves_le_add hT _ _ disjoint_sdiff (fun w hw => (finalParent_spec hv r dom w hw).1)
 
-
 /-- Lemma 3 for the executable attachment with saved stage-zero parents. -/
 theorem attachFromWitnesses_preserves_leaves {vs : List V} (hv : ∀ v, v ∈ vs)
     {r : V} {T : PartialTree V} (valid : T.Valid G r) {B : Finset V}
@@ -152,27 +146,18 @@ theorem attachFromWitnesses_preserves_leaves {vs : List V} (hv : ∀ v, v ∈ vs
     T.leafSet.card ≤ (attachFromWitnesses T (witnessEdges G vs B)).1.leafSet.card := by
   rw [attachFromWitnesses_eq hv T r hsub dom]
   apply PartialTree.leaves_le_add valid _ _ disjoint_sdiff
-  intro w hw
-  apply hsub
-  exact (finalParent_spec hv r dom w
-    (mem_sdiff.mpr ⟨mem_univ _, fun h => (mem_sdiff.mp hw).2 (hsub h)⟩)).1
+  exact fun _ hw => (finalParent_spec_of_subset hv r hsub dom hw).1
 
 private theorem stage_counts {r : V} {S : SearchState V} (h : History G r S) :
     let T := replay G r S.order
     T.nonleaves.card + (expandedLeaves G r S).card = S.core.card ∧
     T.nonleaves.card + T.leafSet.card = (covered G S.core).card := by
-  let T := replay G r S.order
-  have sub : T.leafSet ⊆ T.seen := filter_subset _ _
+  have sub : (replay G r S.order).leafSet ⊆ (replay G r S.order).seen := filter_subset _ _
   have split := card_sdiff_add_card_eq_card sub
-  have seen := h.replay_spec.2.1
-  change T.seen = _ at seen
   have count := leaf_partition h
-  change T.leafSet.card = _ at count
   have incl := card_le_card (subset_covered (G := G) S.core)
-  change T.nonleaves.card + (expandedLeaves G r S).card = S.core.card ∧
-    T.nonleaves.card + T.leafSet.card = (covered G S.core).card
-  unfold PartialTree.nonleaves
-  rw [seen] at split ⊢
+  dsimp only [PartialTree.nonleaves]
+  rw [h.replay_spec.2.1] at split ⊢
   omega
 
 /-- Observation 2 for every recorded expansion history. -/
@@ -194,24 +179,13 @@ theorem stage_zero_leaf_growth :
     (d - 2) * T.nonleaves.card ≤ 3 * T.leafSet.card := by
   obtain ⟨hh,hs,_⟩ := runStages_spec hv hlen hd hmin r 0
   have he := hs.efficient
-  let S := (runStages G vs d r 0).state
-  change (d+1)*S.core.card + 3*(covered G {r}).card ≤
-    (d+1)*({r} : Finset V).card + 3*(covered G S.core).card at he
-  rw [card_singleton, Nat.mul_one] at he
-  have hi : G.neighborFinset r ⊆ covered G {r} := fun w hw =>
-    mem_covered.mpr (.inr ⟨r,mem_singleton_self _,(G.mem_neighborFinset _ _).mp hw⟩)
-  have hdeg := (hmin r).trans (card_le_card hi)
-  let T := stageTree G vs d r 0
-  obtain ⟨hX,hB⟩ := stage_counts hh
-  change T.nonleaves.card + _ = S.core.card at hX
-  change T.nonleaves.card + T.leafSet.card = (covered G S.core).card at hB
-  have hsize : T.nonleaves.card ≤ S.core.card := by omega
-  have hm := Nat.mul_le_mul_left (d+1) hsize
-  rw [← hB, Nat.mul_add] at he
-  have eq : d+1 = (d-2)+3 := by omega
-  have balance : (d-2)*T.nonleaves.card + 3*T.nonleaves.card ≤ (d+1)*S.core.card := by
-    simpa only [← Nat.add_mul, ← eq] using hm
-  change (d-2)*T.nonleaves.card ≤ 3*T.leafSet.card
+  obtain ⟨hX, hB⟩ := stage_counts hh
+  simp only [Efficient, stageP, stageQ, ↓reduceIte, card_singleton, Nat.mul_one,
+    card_covered_singleton] at he
+  rw [← hX, ← hB, show d + 1 = (d - 2) + 3 by omega] at he
+  simp only [Nat.mul_add, Nat.add_mul] at he
+  have := hmin r
+  dsimp only [stageTree]
   omega
 
 include hv hlen hd hmin in
@@ -222,28 +196,18 @@ theorem stage_leaf_growth (i : ℕ) :
     let a := outsideCap d (i+1)
     a * U.nonleaves.card + 2 * T.leafSet.card ≤
       a * T.nonleaves.card + 2 * U.leafSet.card := by
-  let S := (runStages G vs d r i).state
-  let D := (runStages G vs d r (i+1)).state
-  let T := stageTree G vs d r i
-  let U := stageTree G vs d r (i+1)
-  let a := outsideCap d (i+1)
   have hh := (runStages_spec hv hlen hd hmin r i).1
-  obtain ⟨hh',_,hs,_⟩ := runStages_spec hv hlen hd hmin r (i+1)
+  obtain ⟨hh', _, hs, _⟩ := runStages_spec hv hlen hd hmin r (i+1)
   have he := (hs i le_rfl).efficient
-  change (a+2)*D.core.card + 2*(covered G S.core).card ≤
-    (a+2)*S.core.card + 2*(covered G D.core).card at he
-  have hspent : expandedLeaves G r S ⊆ expandedLeaves G r D := expandedLeaves_runStage hv d (i+1) _ hh
-  have hm := Nat.mul_le_mul_left (a+2) (card_le_card hspent)
-  obtain ⟨hX,hB⟩ := stage_counts hh
-  obtain ⟨hX',hB'⟩ := stage_counts hh'
-  change T.nonleaves.card + _ = S.core.card at hX
-  change U.nonleaves.card + _ = D.core.card at hX'
-  change T.nonleaves.card + T.leafSet.card = (covered G S.core).card at hB
-  change U.nonleaves.card + U.leafSet.card = (covered G D.core).card at hB'
+  have spent : expandedLeaves G r (runStages G vs d r i).state ⊆
+      expandedLeaves G r (runStages G vs d r (i+1)).state := expandedLeaves_runStage hv d (i+1) _ hh
+  have hm := Nat.mul_le_mul_left (outsideCap d (i+1) + 2) (card_le_card spent)
+  obtain ⟨hX, hB⟩ := stage_counts hh
+  obtain ⟨hX', hB'⟩ := stage_counts hh'
+  simp only [Efficient, stageP, stageQ, Nat.succ_ne_zero, ↓reduceIte] at he
   rw [← hX, ← hX', ← hB, ← hB'] at he
-  dsimp only [S,D] at he hm
   simp only [Nat.mul_add, Nat.add_mul] at he hm
-  change a * U.nonleaves.card + 2*T.leafSet.card ≤ a * T.nonleaves.card + 2*U.leafSet.card
+  dsimp only [stageTree]
   omega
 
 include hv hlen hd hmin in

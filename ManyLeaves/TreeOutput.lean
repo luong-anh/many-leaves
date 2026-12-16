@@ -17,6 +17,12 @@ def outputGraph (E : Finset (V × V)) : SimpleGraph V where
 instance (E : Finset (V × V)) : DecidableRel (outputGraph E).Adj :=
   fun _ _ => inferInstanceAs (Decidable (_ ∧ (_ ∨ _)))
 
+/-- The edges give a spanning tree of `G` whose number of leaves satisfies `bound`. -/
+abbrev SpanningTreeWithLeaves (G : SimpleGraph V) (edges : Finset (V × V)) (bound : ℕ → Prop) : Prop :=
+  ∃ hle : outputGraph edges ≤ G,
+    let T := G.toSubgraph (outputGraph edges) hle
+    T.IsSpanning ∧ T.coe.IsTree ∧ bound (leaves T).card
+
 structure PartialTree (V : Type*) where
   seen : Finset V
   edges : Finset (V × V)
@@ -27,6 +33,14 @@ structure PartialTree.Valid (G : SimpleGraph V) (r : V) (T : PartialTree V) : Pr
   reaches : ∀ v ∈ T.seen, (outputGraph T.edges).Reachable r v
   acyclic : (outputGraph T.edges).IsAcyclic
   child : ∀ v, v ≠ r → v ∈ T.seen → ∃! u, (u,v) ∈ T.edges
+
+omit [DecidableRel G.Adj] in
+theorem PartialTree.Valid.degree_one_of_no_children {T : PartialTree V} {r v : V}
+    (valid : T.Valid G r) (hr : v ≠ r) (seen : v ∈ T.seen) (noChild : ∀ w, (v,w) ∉ T.edges) :
+    (outputGraph T.edges).degree v = 1 := by
+  obtain ⟨u, hu, unique⟩ := valid.child v hr seen
+  exact degree_eq_one_iff_existsUnique_adj.mpr
+    ⟨u, ⟨(valid.edge _ hu).2.2.ne.symm, .inr hu⟩, fun w h => unique w (h.2.resolve_left (noChild w))⟩
 
 def PartialTree.add (T : PartialTree V) (S : Finset V) (parent : V → V) : PartialTree V :=
   ⟨T.seen ∪ S, T.edges ∪ S.image (fun v => (parent v,v))⟩
@@ -128,19 +142,8 @@ private theorem seen_expand {T : PartialTree V} {C : Finset V} {v : V}
   ext w
   simp only [PartialTree.expand, PartialTree.add, mem_union, mem_sdiff, hT, mem_covered,
     mem_insert, G.mem_neighborFinset]
-  constructor
-  · intro h
-    rcases h with h | ⟨h,_⟩
-    · simpa only [mem_insert] using mem_covered.mp (covered_mono (subset_insert v C) (mem_covered.mpr h))
-    · exact .inr ⟨v, Or.inl rfl, h⟩
-  · intro h
-    rcases h with (rfl | h) | ⟨u, (rfl | hu), huw⟩
-    · exact Or.inl (mem_covered.mp (hT ▸ hv))
-    · exact Or.inl (.inl h)
-    · by_cases hw : w ∈ covered G C
-      · exact Or.inl (mem_covered.mp hw)
-      · exact Or.inr ⟨huw, fun ht => hw (mem_covered.mpr ht)⟩
-    · exact Or.inl (.inr ⟨u,hu,huw⟩)
+  have := mem_covered.mp (hT ▸ hv)
+  grind
 
 theorem History.replay_spec {r : V} {S : SearchState V} (h : History G r S) :
     let T := replay G r S.order
@@ -194,14 +197,10 @@ omit [Fintype V] in
 theorem findFinalParentCosted_fst (r : V) (B : Finset V) (w : V) (vs : List V) :
     (findFinalParentCosted G r B w vs).1 = finalParent G vs r B w := by
   induction vs with
-  | nil => simp [findFinalParentCosted, finalParent]
+  | nil => rfl
   | cons u us ih =>
-    unfold findFinalParentCosted finalParent
-    rw [List.find?_cons]
-    cases h : decide (u ∈ B ∧ G.Adj u w)
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      exact ih
-    · simp
+    by_cases h : u ∈ B ∧ G.Adj u w <;>
+      simp [findFinalParentCosted, finalParent, h, ih]
 
 omit [Fintype V] in
 theorem findFinalParentCosted_snd_le (r : V) (B : Finset V) (w : V) (vs : List V) :
@@ -209,12 +208,7 @@ theorem findFinalParentCosted_snd_le (r : V) (B : Finset V) (w : V) (vs : List V
   induction vs with
   | nil => simp [findFinalParentCosted]
   | cons u us ih =>
-    unfold findFinalParentCosted
-    split
-    · simp
-    · dsimp only
-      simp only [List.length_cons]
-      omega
+    by_cases h : u ∈ B ∧ G.Adj u w <;> simp [findFinalParentCosted, h, ih]
 
 def completeTree (G : SimpleGraph V) [DecidableRel G.Adj] (vs : List V) (r : V)
     (T : PartialTree V) : PartialTree V :=
@@ -239,23 +233,9 @@ private theorem mem_attachOutsideCosted (vs : List V) (r : V) (B : Finset V)
   induction ws with
   | nil => simp [attachOutsideCosted]
   | cons w ws ih =>
-    unfold attachOutsideCosted
-    by_cases hw : w ∈ B
-    · simp only [hw, ↓reduceIte, ih, List.mem_cons]
-      constructor
-      · rintro ⟨x, hx, hxB, rfl⟩
-        exact ⟨x, .inr hx, hxB, rfl⟩
-      · rintro ⟨x, rfl | hx, hxB, rfl⟩
-        · exact (hxB hw).elim
-        · exact ⟨x, hx, hxB, rfl⟩
-    · simp only [hw, ↓reduceIte, mem_insert, ih, List.mem_cons, findFinalParentCosted_fst]
-      constructor
-      · rintro (rfl | ⟨x, hx, hxB, rfl⟩)
-        · exact ⟨w, .inl rfl, hw, rfl⟩
-        · exact ⟨x, .inr hx, hxB, rfl⟩
-      · rintro ⟨x, rfl | hx, hxB, rfl⟩
-        · exact .inl rfl
-        · exact .inr ⟨x, hx, hxB, rfl⟩
+    by_cases hw : w ∈ B <;>
+      simp only [attachOutsideCosted, hw, ↓reduceIte, mem_insert, ih, List.mem_cons, findFinalParentCosted_fst] <;>
+      grind
 
 omit [Fintype V] in
 private theorem attachOutsideCosted_steps_le (vs : List V) (r : V) (B : Finset V)
@@ -264,13 +244,8 @@ private theorem attachOutsideCosted_steps_le (vs : List V) (r : V) (B : Finset V
   induction ws with
   | nil => simp [attachOutsideCosted]
   | cons w ws ih =>
-    unfold attachOutsideCosted
-    by_cases hw : w ∈ B
-    · simp only [hw, ↓reduceIte, List.length_cons, Nat.add_mul, Nat.one_mul]
-      omega
-    · simp only [hw, ↓reduceIte, List.length_cons, Nat.add_mul, Nat.one_mul]
-      have hp := findFinalParentCosted_snd_le (G := G) r B w vs
-      omega
+    have hp := findFinalParentCosted_snd_le (G := G) r B w vs
+    by_cases hw : w ∈ B <;> simp [attachOutsideCosted, hw, Nat.add_mul] <;> omega
 
 def completeTreeCosted (G : SimpleGraph V) [DecidableRel G.Adj] (vs : List V) (r : V)
     (T : PartialTree V) : PartialTree V × ℕ :=
@@ -285,12 +260,7 @@ theorem completeTreeCosted_fst {vs : List V} (hv : ∀ v, v ∈ vs) (r : V) (T :
   · ext v; simp
   · congr 1
     ext e
-    rw [mem_attachOutsideCosted, mem_image]
-    constructor
-    · rintro ⟨w, _, hwB, rfl⟩
-      exact ⟨w, mem_sdiff.mpr ⟨mem_univ w, hwB⟩, rfl⟩
-    · rintro ⟨w, hw, rfl⟩
-      exact ⟨w, hv w, (mem_sdiff.mp hw).2, rfl⟩
+    simp [mem_attachOutsideCosted, mem_image, hv, eq_comm]
 
 theorem completeTreeCosted_snd_le (vs : List V) (r : V) (T : PartialTree V) :
     (completeTreeCosted G vs r T).2 ≤ vs.length * (vs.length + 1) :=
@@ -307,6 +277,13 @@ theorem finalParent_spec {vs : List V} (hv : ∀ v, v ∈ vs) (r : V) {B : Finse
     simp only [Option.getD_some]
     exact of_decide_eq_true (List.find?_some (p := fun a : V => decide (a ∈ B ∧ G.Adj a w)) hfind)
   | none => exact ((List.find?_eq_none.mp hfind) u (hv u) (decide_eq_true ⟨hu,ha⟩)).elim
+
+theorem finalParent_spec_of_subset {vs : List V} (hv : ∀ v, v ∈ vs) (r : V)
+    {B S : Finset V} (sub : B ⊆ S) (dom : ∀ v, v ∈ covered G B) {w : V} (hw : w ∈ univ \ S) :
+    finalParent G vs r B w ∈ S ∧ G.Adj (finalParent G vs r B w) w := by
+  have outside := sdiff_subset_sdiff_right univ sub hw
+  obtain ⟨mem, adj⟩ := finalParent_spec hv r dom w outside
+  exact ⟨sub mem, adj⟩
 
 theorem attachParents_spec {r : V} {C : Finset V} {T : PartialTree V}
     (hT : T.Valid G r) (hseen : T.seen = covered G C)
@@ -339,27 +316,14 @@ theorem attachParents_spec {r : V} {C : Finset V} {T : PartialTree V}
     intro v hvD
     have hn := (mem_sdiff.mp hvD).2
     have hvr : v ≠ r := fun h => hn (h.symm ▸ hrD)
-    obtain ⟨u,hu,huniq⟩ := hF.child v hvr (all v)
-    have hdeg : (outputGraph F.edges).degree v = 1 := by
-      apply degree_eq_one_iff_existsUnique_adj.mpr
-      refine ⟨u, ⟨(hF.edge _ hu).2.2.ne.symm, .inr hu⟩, ?_⟩
-      intro w hw
-      exact huniq w (hw.2.resolve_left (fun ht => hn (tailD _ ht)))
+    have degree := hF.degree_one_of_no_children hvr (all v) (fun w e => hn (tailD (v,w) e))
     classical
-    simpa [leaves] using hdeg
-  have hcount := card_le_card sub
-  rw [card_sdiff_of_subset (subset_univ _), card_univ] at hcount
-  have hD : D.card ≤ C.card + Z.card := (card_union_le ..).trans (Nat.add_le_add_left card_image_le _)
-  have hB := card_le_card (subset_univ T.seen)
-  rw [card_univ] at hB
-  have hDC := card_le_card (subset_covered (G := G) C)
-  have hZ : Z.card = Fintype.card V - T.seen.card := by simp [Z, card_sdiff_of_subset (subset_univ _)]
-  have result : (covered G C).card - C.card ≤ (leaves (G.toSubgraph (outputGraph F.edges) hle)).card := by
-    rw [hseen] at hB hZ
-    omega
+    simpa [leaves] using degree
+  have count := boundary_leaves_of_parents parent sub
+  rw [hseen] at count
   unfold boundarySize
-  have out := (Nat.cast_le (α := ℚ)).mpr result
-  rwa [Nat.cast_sub hDC] at out
+  rw [← Nat.cast_sub (card_le_card (subset_covered _))]
+  exact_mod_cast count
 
 theorem completeTree_spec {vs : List V} (hv : ∀ v, v ∈ vs) {r : V} {C : Finset V}
     {T : PartialTree V} (hT : T.Valid G r) (hseen : T.seen = covered G C)

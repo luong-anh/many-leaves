@@ -99,56 +99,12 @@ theorem scanCandidates_snd_le (n : ℕ) (p : Move V → Bool) (ms : List (Move V
     · exact Nat.add_le_add_left ih _
 
 omit [Fintype V] [DecidableEq V] in
-private theorem sum_map_const {α : Type*} (l : List α) (c : ℕ) :
-    (l.map (fun _ => c)).sum = l.length * c := by
-  induction l with
-  | nil => simp
-  | cons _ l ih =>
-    simp only [List.map_cons, List.sum_cons, List.length_cons, ih, Nat.add_mul, Nat.one_mul,
-      Nat.add_comm]
-
-omit [Fintype V] [DecidableEq V] in
-private theorem sum_flatMap {α : Type*} (l : List α) (f : α → List ℕ) :
-    (l.flatMap f).sum = (l.map (fun a => (f a).sum)).sum := by
-  induction l with
-  | nil => simp
-  | cons a l ih => simp [ih]
-
-omit [Fintype V] [DecidableEq V] in
 theorem stageCandidates_cost_le (vs : List V) (zero : Bool) :
     ((stageCandidates vs zero).map (moveCheckCost vs.length)).sum ≤
       (if zero then 5 * vs.length ^ 3 else vs.length ^ 3) + 4 * vs.length ^ 2 + vs.length := by
-  set n := vs.length
-  have he1 : ((vs.flatMap fun l => vs.map (Move.e1 l)).map (moveCheckCost n)).sum =
-      n * (n * (n + 3)) := by
-    rw [List.map_flatMap, sum_flatMap]
-    have hinner : ∀ l, ((vs.map (Move.e1 l)).map (moveCheckCost n)).sum = n * (n + 3) := by
-      intro l
-      rw [List.map_map]
-      exact sum_map_const vs (n + 3)
-    simp only [hinner]
-    exact sum_map_const vs (n * (n + 3))
-  have he2 : ((vs.map Move.e2).map (moveCheckCost n)).sum = n * (n + 1) := by
-    rw [List.map_map]
-    exact sum_map_const vs (n + 1)
-  have he3 : ((vs.flatMap fun l => vs.flatMap fun u => vs.map (Move.e3 l u)).map
-      (moveCheckCost n)).sum = n * (n * (n * 4)) := by
-    rw [List.map_flatMap, sum_flatMap]
-    have h1 : ∀ l, ((vs.flatMap fun u => vs.map (Move.e3 l u)).map (moveCheckCost n)).sum =
-        n * (n * 4) := by
-      intro l
-      rw [List.map_flatMap, sum_flatMap]
-      have h2 : ∀ u, ((vs.map (Move.e3 l u)).map (moveCheckCost n)).sum = n * 4 := by
-        intro u
-        rw [List.map_map]
-        exact sum_map_const vs 4
-      simp only [h2]
-      exact sum_map_const vs (n * 4)
-    simp only [h1]
-    exact sum_map_const vs (n * (n * 4))
-  cases zero <;> simp only [stageCandidates, List.map_append, List.sum_append,
-    Bool.false_eq_true, ↓reduceIte, List.map_nil, List.sum_nil, he1, he2, he3] <;>
-    ring_nf <;> omega
+  cases zero <;>
+    simp [stageCandidates, List.flatMap_def, List.map_map, Function.comp_def, moveCheckCost] <;>
+    apply le_of_eq <;> ring
 
 /-- Upper bound on the cost of one call to `findMoveCosted` on an `n`-vertex graph. -/
 def scanCostBound (n : ℕ) : ℕ := 5 * n ^ 3 + 6 * n ^ 2 + n
@@ -166,16 +122,20 @@ def findMoveCosted (G : SimpleGraph V) [DecidableRel G.Adj] (vs : List V) (d i :
     (stageCandidates vs zero)
   (scan.1, setupCost + scan.2)
 
+private theorem legalWith_stage {C : Finset V} {a b : ℕ} {zero : Bool} {m : Move V} :
+    let B := covered G C
+    m.legalWith G B (if zero then covered G B else ∅) a b zero = true ↔ m.Legal G C a b zero := by
+  cases zero
+  · exact Move.legalWith_false_eq_true_iff
+  · exact Move.legalWith_eq_true_iff
+
 theorem findMoveCosted_legal {vs : List V} {d i : ℕ} {C : Finset V} {m : Move V}
     (h : (findMoveCosted G vs d i C).1 = some m) :
     m.Legal G C (outsideCap d i) (beta d i) (i == 0) := by
   unfold findMoveCosted at h
   dsimp only at h
   rw [scanCandidates_fst] at h
-  have hp := List.find?_some h
-  cases hz : (i == 0) <;> simp only [hz, Bool.false_eq_true, ↓reduceIte] at hp ⊢
-  · exact (Move.legalWith_false_eq_true_iff (G := G)).mp hp
-  · exact (Move.legalWith_eq_true_iff (G := G)).mp hp
+  exact legalWith_stage.mp (List.find?_some h)
 
 theorem findMoveCosted_none_iff {vs : List V} (hv : ∀ v, v ∈ vs) {d i : ℕ} {C : Finset V} :
     (findMoveCosted G vs d i C).1 = none ↔
@@ -183,29 +143,15 @@ theorem findMoveCosted_none_iff {vs : List V} (hv : ∀ v, v ∈ vs) {d i : ℕ}
   unfold findMoveCosted
   dsimp only
   rw [scanCandidates_fst, List.find?_eq_none]
-  constructor
-  · intro h m hm
-    have hmem := mem_stageCandidates_of_legal hv hm
-    have hne := h m hmem
-    cases hz : (i == 0) <;> simp only [hz, Bool.false_eq_true, ↓reduceIte] at hne hm
-    · exact hne ((Move.legalWith_false_eq_true_iff (G := G)).mpr hm)
-    · exact hne ((Move.legalWith_eq_true_iff (G := G)).mpr hm)
-  · intro h m _ hp
-    cases hz : (i == 0) <;> simp only [hz, Bool.false_eq_true, ↓reduceIte] at hp h
-    · exact h m ((Move.legalWith_false_eq_true_iff (G := G)).mp hp)
-    · exact h m ((Move.legalWith_eq_true_iff (G := G)).mp hp)
+  exact ⟨fun h m hm => h m (mem_stageCandidates_of_legal hv hm) (legalWith_stage.mpr hm),
+    fun h m _ hp => h m (legalWith_stage.mp hp)⟩
 
 theorem findMoveCosted_steps_le {vs : List V} {d i : ℕ} {C : Finset V} :
     (findMoveCosted G vs d i C).2 ≤ scanCostBound vs.length := by
   unfold findMoveCosted scanCostBound
   dsimp only
-  cases (i == 0) <;> simp only [Bool.false_eq_true, ↓reduceIte]
-  · refine (Nat.add_le_add_left ((scanCandidates_snd_le ..).trans (stageCandidates_cost_le vs false)) _).trans ?_
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    omega
-  · refine (Nat.add_le_add_left ((scanCandidates_snd_le ..).trans (stageCandidates_cost_le vs true)) _).trans ?_
-    simp only [↓reduceIte]
-    omega
+  refine (Nat.add_le_add_left ((scanCandidates_snd_le ..).trans (stageCandidates_cost_le vs (i == 0))) _).trans ?_
+  cases (i == 0) <;> simp <;> omega
 
 /-- Stage zero already computes the closed neighborhood of B for E3. Keep the
 first witness for each reached outside vertex so final attachment can reuse it. -/
@@ -317,30 +263,11 @@ theorem Move.gain {S : SearchState V} {d i : ℕ} {m : Move V} (hd : 7 ≤ d)
       (covered G S.core).card < (covered G (m.apply S).core).card := by
   obtain ⟨ha, hb⟩ := stage_budget (i := i) (by omega : 3 ≤ d)
   cases m with
-  | e1 l w =>
-    have hg := e1_gain (l := l) hm.2.1
-    have h1 := card_insert_le l S.core
-    have h2 := card_insert_le w (insert l S.core)
-    have hn := hm.2.2.2
-    change Efficient G _ _ _ (insert w (insert l S.core)) ∧ _ < (covered G (insert w (insert l S.core))).card
-    exact ⟨efficient_of_gain (k := 2) (m := outsideCap d i+2) (by omega) (by omega) ha, by omega⟩
-  | e2 l =>
-    have hg := e2_gain (G := G) (C := S.core) (l := l)
-    have hn := hm.2
-    change Efficient G _ _ _ (insert l S.core) ∧ _ < (covered G (insert l S.core)).card
-    exact ⟨efficient_of_gain (k := 1) (m := beta d i+1) (card_insert_le ..)
-      (by omega) (by simpa using hb), by omega⟩
+  | e1 l w => exact e1_affordable hm.2.1 hm.2.2.2 ha
+  | e2 l => exact e2_affordable hm.2 hb
   | e3 l u w =>
-    have hi : i = 0 := beq_iff_eq.mp hm.1
-    subst i
-    have hg := e3_gain (l := l) (u := u) hm.2.2.2.2
-    have h1 := card_insert_le l S.core
-    have h2 := card_insert_le u (insert l S.core)
-    have h3 := card_insert_le w (insert u (insert l S.core))
-    have := hmin w
-    change Efficient G _ _ _ (insert w (insert u (insert l S.core))) ∧ _ < (covered G (insert w (insert u (insert l S.core)))).card
-    exact ⟨efficient_of_gain (k := 3) (m := d+1) (by omega) (by omega)
-        (by simp [stageP, stageQ, Nat.mul_comm]), by omega⟩
+    obtain rfl : i = 0 := beq_iff_eq.mp hm.1
+    exact e3_affordable hm.2.2.2.2 (hmin w) (by simp [stageP, stageQ, Nat.mul_comm])
 
 /-- Result of running one or more stages: the search state, total scans (moves plus exits),
 and exact step count in the query cost model. -/
@@ -392,8 +319,7 @@ theorem runStage_spec {vs : List V} (hv : ∀ v, v ∈ vs) {d i fuel : ℕ} {r :
       dsimp only
       have hm := findMoveCosted_legal hres
       have ⟨cost, gain⟩ := m.gain hd hmin hm
-      have hle := card_le_card (subset_univ (covered G (m.apply S).core))
-      rw [card_univ] at hle
+      have hle := card_le_univ (covered G (m.apply S).core)
       obtain ⟨hh', ⟨hc, hg, he', hs⟩, hscans, hlen, hsteps⟩ := ih (m.history hh hm) (by omega)
       have hord := m.order_length S
       have hcost := m.applyCost_le
@@ -418,8 +344,7 @@ theorem runStage_zero_parents {vs : List V} (hv : ∀ v, v ∈ vs) {d : ℕ} (hd
     · simp [findMoveWithParents]
     · rename_i m hm
       have hg := (m.gain hd hmin (findMoveCosted_legal hm)).2
-      have hle := card_le_card (subset_univ (covered G (m.apply S).core))
-      rw [card_univ] at hle
+      have hle := card_le_univ (covered G (m.apply S).core)
       exact ih _ (by omega)
 
 end ManyLeaves

@@ -33,29 +33,19 @@ private theorem maxDegreeRootAux_spec (n : ℕ) (ws : List V) (best : V) (steps 
   induction ws generalizing best steps with
   | nil => exact ⟨le_rfl, by simp, by simp [maxDegreeRootAux]⟩
   | cons v ws ih =>
-    have hdef : maxDegreeRootAux G n (v :: ws) best (G.degree best) steps =
-        if G.degree best < G.degree v then maxDegreeRootAux G n ws v (G.degree v) (steps + n)
-        else maxDegreeRootAux G n ws best (G.degree best) (steps + n) := rfl
-    rw [hdef]
     by_cases h : G.degree best < G.degree v
-    · rw [ite_eq_left_of_eq_true _ _ (eq_true h)]
-      obtain ⟨hbest, hall, hsteps⟩ := ih v (steps + n)
-      refine ⟨(Nat.le_of_lt h).trans hbest, ?_, ?_⟩
-      · intro w hw
-        rcases List.mem_cons.mp hw with rfl | hw
-        · exact hbest
-        · exact hall w hw
-      · simp only [List.length_cons, hsteps, Nat.add_mul, Nat.one_mul]
-        omega
-    · rw [ite_eq_right_of_eq_false _ _ (eq_false h)]
-      obtain ⟨hbest, hall, hsteps⟩ := ih best (steps + n)
-      refine ⟨hbest, ?_, ?_⟩
-      · intro w hw
-        rcases List.mem_cons.mp hw with rfl | hw
-        · exact (Nat.le_of_not_lt h).trans hbest
-        · exact hall w hw
-      · simp only [List.length_cons, hsteps, Nat.add_mul, Nat.one_mul]
-        omega
+    · have step : maxDegreeRootAux G n (v :: ws) best (G.degree best) steps =
+          maxDegreeRootAux G n ws v (G.degree v) (steps + n) := ite_eq_left h
+      rw [step]
+      have ⟨hbest, hall, hsteps⟩ := ih v (steps + n)
+      exact ⟨h.le.trans hbest, List.forall_mem_cons.mpr ⟨hbest, hall⟩, by
+        rw [hsteps, List.length_cons, Nat.add_mul, Nat.one_mul]; omega⟩
+    · have step : maxDegreeRootAux G n (v :: ws) best (G.degree best) steps =
+          maxDegreeRootAux G n ws best (G.degree best) (steps + n) := ite_eq_right h
+      rw [step]
+      have ⟨hbest, hall, hsteps⟩ := ih best (steps + n)
+      exact ⟨hbest, List.forall_mem_cons.mpr ⟨(le_of_not_gt h).trans hbest, hall⟩, by
+        rw [hsteps, List.length_cons, Nat.add_mul, Nat.one_mul]; omega⟩
 
 omit [DecidableEq V] in
 theorem maxDegreeRoot_spec {vs : List V} (hne : vs ≠ []) (default : V) :
@@ -67,14 +57,7 @@ theorem maxDegreeRoot_spec {vs : List V} (hne : vs ≠ []) (default : V) :
     unfold maxDegreeRoot
     dsimp only
     obtain ⟨hv, hall, hsteps⟩ := maxDegreeRootAux_spec (G := G) (v :: rest).length rest v (v :: rest).length
-    refine ⟨?_, ?_⟩
-    · intro w hw
-      rcases List.mem_cons.mp hw with rfl | hw
-      · exact hv
-      · exact hall w hw
-    · rw [hsteps]
-      simp only [List.length_cons, Nat.pow_two]
-      ring
+    exact ⟨List.forall_mem_cons.mpr ⟨hv, hall⟩, by rw [hsteps]; simp [Nat.pow_two]; ring⟩
 
 /-- Run stages `0, 1, ..., k` sequentially from the initial root core `{r}`. -/
 def runStages (G : SimpleGraph V) [DecidableRel G.Adj] (vs : List V) (d : ℕ) (r : V) :
@@ -170,34 +153,10 @@ def constructManyLeavesTree (G : SimpleGraph V) [DecidableRel G.Adj]
     replaySteps := replayRes.2
     attachSteps := finalRes.2 }
 
-private theorem card_covered_singleton_ge {r : V} :
-    G.degree r + 1 ≤ (covered G {r}).card := by
-  have hsub : insert r (G.neighborFinset r) ⊆ covered G {r} := by
-    intro v hv
-    rcases mem_insert.mp hv with rfl | hv
-    · exact mem_covered.mpr (.inl (mem_singleton_self _))
-    · exact mem_covered.mpr (.inr ⟨r, mem_singleton_self _, (G.mem_neighborFinset _ _).mp hv⟩)
-  have hnot : r ∉ G.neighborFinset r := by simp
-  have hcard := card_le_card hsub
-  rw [card_insert_of_notMem hnot, G.card_neighborFinset_eq_degree] at hcard
-  exact hcard
-
 private theorem poly_bound {n : ℕ} (hn : 8 ≤ n) :
     5 * n ^ 4 + 6 * n ^ 3 + 6 * n ^ 2 + 4 * n ≤ 6 * n ^ 4 := by
-  have h1 : 6 * n ^ 3 + 6 * n ^ 2 + 4 * n ≤ n ^ 4 := by
-    have h2 : 8 * n ^ 3 ≤ n ^ 4 := by
-      calc 8 * n ^ 3 ≤ n * n ^ 3 := Nat.mul_le_mul_right _ hn
-        _ = n ^ 4 := by ring
-    have h3 : 6 * n ^ 2 + 4 * n ≤ 2 * n ^ 3 := by
-      have ha : 8 * n ^ 2 ≤ n ^ 3 := by
-        calc 8 * n ^ 2 ≤ n * n ^ 2 := Nat.mul_le_mul_right _ hn
-          _ = n ^ 3 := by ring
-      have hb : 4 * n ≤ 2 * n ^ 2 := by
-        calc 4 * n ≤ 2 * (8 * n) := by omega
-          _ ≤ 2 * (n * n) := Nat.mul_le_mul_left 2 (Nat.mul_le_mul_right n hn)
-          _ = 2 * n ^ 2 := by ring
-      omega
-    omega
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hn
+  ring_nf
   omega
 
 /-- Output correctness and polynomial query-cost bound for `constructManyLeavesTree`. -/
@@ -207,10 +166,7 @@ theorem constructManyLeavesTree_spec {vs : List V} (hv : ∀ v, v ∈ vs)
     let out := constructManyLeavesTree G vs default d
     let n := Fintype.card V
     (∀ v, G.degree v ≤ G.degree out.root) ∧
-      (∃ hle : outputGraph out.edges ≤ G,
-        let T := G.toSubgraph (outputGraph out.edges) hle
-        T.IsSpanning ∧ T.coe.IsTree ∧
-          eta d (lastStage d) * n ≤ ((leaves T).card : ℚ)) ∧
+      SpanningTreeWithLeaves G out.edges (fun l => eta d (lastStage d) * n ≤ (l : ℚ)) ∧
       out.rootSteps = n ^ 2 ∧
       out.scans + d ≤ n + lastStage d ∧
       out.scans ≤ n ∧
@@ -230,72 +186,45 @@ theorem constructManyLeavesTree_spec {vs : List V} (hv : ∀ v, v ∈ vs)
   obtain ⟨dom, hbound⟩ := certified_stages (by omega : 3 ≤ d) hG hmin r
     (fun i => (runStages G vs d r i).state.core) h0 hnext
   obtain ⟨hTvalid, hTseen, hTtail⟩ := hh.replay_spec
-  have hreplay_eq := replayCosted_fst (G := G) vs.length r
-    (runStages G vs d r (lastStage d)).state.order
-  have hreplay_cost := replayCosted_snd (G := G) vs.length r
-    (runStages G vs d r (lastStage d)).state.order
   let B := covered G (runStages G vs d r 0).state.core
-  let st := runStages G vs d r (lastStage d)
+  set st := runStages G vs d r (lastStage d)
   let T := replay G r st.state.order
   have ⟨hcache,hsub⟩ := runStages_parents hv hlen hd hmin r (lastStage d)
   have domB : ∀ w, w ∈ covered G B := stage_zero_covers_twice h0.core h0.exhausted hG
-  have parent_mem (w : V) (hw : w ∈ univ \ T.seen) :
-      finalParent G vs r B w ∈ T.seen ∧ G.Adj (finalParent G vs r B w) w := by
-    have hsub' : B ⊆ T.seen := hTseen.symm ▸ hsub
-    have hp := finalParent_spec hv r domB w (mem_sdiff.mpr ⟨mem_univ _,
-      fun h => (mem_sdiff.mp hw).2 (hsub' h)⟩)
-    exact ⟨hsub' hp.1,hp.2⟩
-  obtain ⟨hle, htree, hleaves⟩ := attachParents_spec hTvalid hTseen hTtail hh.core.root_mem _ parent_mem
-  have hcov_r : d + 1 ≤ (covered G {r}).card :=
-    Nat.add_le_add_right (hmin r) 1 |>.trans card_covered_singleton_ge
-  have hcov_end : (covered G (runStages G vs d r (lastStage d)).state.core).card ≤ Fintype.card V := by
-    simpa [card_univ] using card_le_card (subset_univ (covered G (runStages G vs d r (lastStage d)).state.core))
-  have hdeg_lt : G.degree r < Fintype.card V := G.degree_lt_card_verts r
-  have hn8 : 8 ≤ Fintype.card V := by have := hmin r; omega
+  have sub : B ⊆ T.seen := hTseen.symm ▸ hsub
+  obtain ⟨hle, htree, hleaves⟩ := attachParents_spec hTvalid hTseen hTtail hh.core.root_mem _
+    (fun _ hw => finalParent_spec_of_subset hv r sub domB hw)
+  let n := Fintype.card V
+  have hcov_r : d + 1 ≤ (covered G {r}).card := by simp [hmin r]
+  have hcov_end := card_le_univ (covered G st.state.core)
+  have hn8 : 8 ≤ n := lt_of_le_of_lt (hd.trans (hmin r)) (G.degree_lt_card_verts r)
   have hlast_le : lastStage d ≤ d := by unfold lastStage; omega
-  have hscans_stage : (runStages G vs d r (lastStage d)).scans + d ≤
-      Fintype.card V + lastStage d := by omega
-  have hscans_le_n : (runStages G vs d r (lastStage d)).scans ≤ Fintype.card V := by omega
-  have hord_le : (runStages G vs d r (lastStage d)).state.order.length ≤ 3 * Fintype.card V := by
-    omega
-  have hreplay_le : (replayCosted G vs.length r (runStages G vs d r (lastStage d)).state.order).2 ≤
-      3 * Fintype.card V ^ 2 := by
-    rw [hreplay_cost, hlen, Nat.pow_two]
-    calc (runStages G vs d r (lastStage d)).state.order.length * Fintype.card V
-        ≤ (3 * Fintype.card V) * Fintype.card V := Nat.mul_le_mul_right _ hord_le
-      _ = 3 * (Fintype.card V * Fintype.card V) := by ring
-  have hattach_le : st.parents.card ≤ Fintype.card V := by
-    change (runStages G vs d r (lastStage d)).parents.card ≤ _
-    rw [hcache, ← hlen]
-    exact witnessEdges_card_le _ _
-  have hstage_le_poly : (runStages G vs d r (lastStage d)).steps ≤
-      5 * Fintype.card V ^ 4 + 6 * Fintype.card V ^ 3 + Fintype.card V ^ 2 + 3 * Fintype.card V := by
-    rw [hlen] at hstageSteps
-    calc (runStages G vs d r (lastStage d)).steps
-        ≤ (runStages G vs d r (lastStage d)).scans * (scanCostBound (Fintype.card V) + 3) := hstageSteps
-      _ ≤ Fintype.card V * (scanCostBound (Fintype.card V) + 3) :=
-          Nat.mul_le_mul_right _ hscans_le_n
-      _ = 5 * Fintype.card V ^ 4 + 6 * Fintype.card V ^ 3 +
-          Fintype.card V ^ 2 + 3 * Fintype.card V := by
-          unfold scanCostBound; ring
-  have hroot_eq : (maxDegreeRoot G vs default).2 = Fintype.card V ^ 2 := by
-    rw [hrootSteps, hlen]
-  have htotal_poly :
-      (constructManyLeavesTree G vs default d).totalSteps ≤
-        5 * Fintype.card V ^ 4 + 6 * Fintype.card V ^ 3 + 6 * Fintype.card V ^ 2 +
-          4 * Fintype.card V := by
-    change (maxDegreeRoot G vs default).2 + (runStages G vs d r (lastStage d)).steps +
-        (replayCosted G vs.length r (runStages G vs d r (lastStage d)).state.order).2 +
-        st.parents.card ≤ _
-    omega
+  have hscans_stage : st.scans + d ≤ n + lastStage d := by dsimp [n]; omega
+  have hscans_le_n : st.scans ≤ n := by omega
+  have hord_le : st.state.order.length ≤ 3 * n := by dsimp [n]; omega
+  have hreplay_le : (replayCosted G vs.length r st.state.order).2 ≤ 3 * n ^ 2 := by
+    rw [replayCosted_snd, hlen]
+    simpa only [sq, Nat.mul_assoc] using Nat.mul_le_mul_right n hord_le
+  have hattach_le : st.parents.card ≤ n := by
+    rw [hcache]
+    exact (witnessEdges_card_le ..).trans_eq hlen
+  rw [hlen] at hstageSteps hrootSteps
+  have hstage_poly := hstageSteps.trans (Nat.mul_le_mul_right _ hscans_le_n)
+  have htotal_poly : (constructManyLeavesTree G vs default d).totalSteps ≤
+      5 * n ^ 4 + 6 * n ^ 3 + 6 * n ^ 2 + 4 * n := by
+    change (maxDegreeRoot G vs default).2 + st.steps +
+      (replayCosted G vs.length r st.state.order).2 + st.parents.card ≤ _
+    change st.steps ≤ n * (scanCostBound n + 3) at hstage_poly
+    change (maxDegreeRoot G vs default).2 = n ^ 2 at hrootSteps
+    unfold scanCostBound at hstage_poly
+    nlinarith only [hstage_poly, hrootSteps, hreplay_le, hattach_le]
   have hedges_eq : (constructManyLeavesTree G vs default d).edges =
       (T.add (univ \ T.seen) (finalParent G vs r B)).edges := by
     unfold constructManyLeavesTree
     dsimp only
-    rw [hreplay_eq, hcache, attachFromWitnesses_eq hv _ r (hTseen.symm ▸ hsub) domB]
-  refine ⟨fun v => hmaxdeg v (hv v), ?_, hroot_eq, hscans_stage, hscans_le_n,
-    by simpa [constructManyLeavesTree, hlen] using hstageSteps,
-    hreplay_le, hattach_le, htotal_poly, htotal_poly.trans (poly_bound hn8)⟩
+    rw [replayCosted_fst, hcache, attachFromWitnesses_eq hv _ r sub domB]
+  refine ⟨fun v => hmaxdeg v (hv v), ?_, hrootSteps, hscans_stage, hscans_le_n,
+    hstageSteps, hreplay_le, hattach_le, htotal_poly, htotal_poly.trans (poly_bound hn8)⟩
   rw [hedges_eq]
   refine ⟨hle, toSubgraph.isSpanning _ hle,
     ((G.toSubgraph (outputGraph _) hle).spanningCoeEquivCoeOfSpanning
@@ -331,16 +260,14 @@ theorem constructTreeFin_spec {n : ℕ} (hn : 0 < n) (G : SimpleGraph (Fin n)) [
     {d : ℕ} (hd : 7 ≤ d) (hG : G.Connected) (hmin : ∀ v, d ≤ G.degree v) :
     let out := constructTreeFin hn G d
     (∀ v, G.degree v ≤ G.degree out.root) ∧
-      (∃ hle : outputGraph out.edges ≤ G,
-        let T := G.toSubgraph (outputGraph out.edges) hle
-        T.IsSpanning ∧ T.coe.IsTree ∧
-          eta d (lastStage d) * n ≤ ((leaves T).card : ℚ)) ∧
+      SpanningTreeWithLeaves G out.edges (fun l => eta d (lastStage d) * n ≤ (l : ℚ)) ∧
       out.scans ≤ n ∧
       out.totalSteps ≤ 6 * n ^ 4 := by
   have h := constructManyLeavesTree_spec (G := G) (vs := List.finRange n)
     List.mem_finRange (by simp) ⟨0, hn⟩ hd hG hmin
   rw [Fintype.card_fin] at h
-  exact ⟨h.1, h.2.1, h.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2⟩
+  obtain ⟨root, tree, _, _, scans, _, _, _, _, steps⟩ := h
+  exact ⟨root, tree, scans, steps⟩
 
 /-- Correctness and `O(n^4)` query-cost bound for the Boolean adjacency-matrix entry point. -/
 theorem constructTreeMatrix_spec {n : ℕ} (hn : 0 < n) (M : AdjMatrix n)
@@ -348,10 +275,7 @@ theorem constructTreeMatrix_spec {n : ℕ} (hn : 0 < n) (M : AdjMatrix n)
     (hmin : ∀ v, d ≤ M.toSimpleGraph.degree v) :
     let out := constructTreeMatrix hn M d
     (∀ v, M.toSimpleGraph.degree v ≤ M.toSimpleGraph.degree out.root) ∧
-      (∃ hle : outputGraph out.edges ≤ M.toSimpleGraph,
-        let T := M.toSimpleGraph.toSubgraph (outputGraph out.edges) hle
-        T.IsSpanning ∧ T.coe.IsTree ∧
-          eta d (lastStage d) * n ≤ ((leaves T).card : ℚ)) ∧
+      SpanningTreeWithLeaves M.toSimpleGraph out.edges (fun l => eta d (lastStage d) * n ≤ (l : ℚ)) ∧
       out.scans ≤ n ∧
       out.totalSteps ≤ 6 * n ^ 4 :=
   constructTreeFin_spec hn M.toSimpleGraph hd hG hmin
@@ -360,36 +284,24 @@ theorem constructTreeMatrix_spec {n : ℕ} (hn : 0 < n) (M : AdjMatrix n)
 theorem degree_seven_algorithm_spec {n : ℕ} (hn : 0 < n) (G : SimpleGraph (Fin n))
     [DecidableRel G.Adj] (hG : G.Connected) (hmin : ∀ v, 7 ≤ G.degree v) :
     let out := constructTreeFin hn G 7
-    (∃ hle : outputGraph out.edges ≤ G,
-      let T := G.toSubgraph (outputGraph out.edges) hle
-      T.IsSpanning ∧ T.coe.IsTree ∧
-        25200 * n ≤ 46189 * (leaves T).card) ∧
+    SpanningTreeWithLeaves G out.edges (fun l => 25200 * n ≤ 46189 * l) ∧
       out.totalSteps ≤ 6 * n ^ 4 := by
   obtain ⟨_, ⟨hle, hspan, htree, hbound⟩, _, hsteps⟩ :=
     constructTreeFin_spec hn G (by decide : 7 ≤ 7) hG hmin
   refine ⟨⟨hle, hspan, htree, ?_⟩, hsteps⟩
-  rw [degree_seven_stages.1, degree_seven_stages.2.2.2.2, div_mul_eq_mul_div] at hbound
-  have hq := (div_le_iff₀ (by decide : (0 : ℚ) < 46189)).mp hbound
-  rw [mul_comm _ (46189 : ℚ)] at hq
-  exact_mod_cast hq
+  exact (degree_seven_bound_iff ..).mp hbound
 
 /-- Constructive, query-costed version of Theorem 1 for a Boolean adjacency matrix. -/
 theorem degree_seven_matrix_spec {n : ℕ} (hn : 0 < n) (M : AdjMatrix n)
     (hG : M.toSimpleGraph.Connected) (hmin : ∀ v, 7 ≤ M.toSimpleGraph.degree v) :
     let out := constructTreeMatrix hn M 7
     (∀ v, M.toSimpleGraph.degree v ≤ M.toSimpleGraph.degree out.root) ∧
-      (∃ hle : outputGraph out.edges ≤ M.toSimpleGraph,
-        let T := M.toSimpleGraph.toSubgraph (outputGraph out.edges) hle
-        T.IsSpanning ∧ T.coe.IsTree ∧
-          25200 * n ≤ 46189 * (leaves T).card) ∧
+      SpanningTreeWithLeaves M.toSimpleGraph out.edges (fun l => 25200 * n ≤ 46189 * l) ∧
       out.scans ≤ n ∧
       out.totalSteps ≤ 6 * n ^ 4 := by
   obtain ⟨hroot, ⟨hle, hspan, htree, hbound⟩, hscans, hsteps⟩ :=
     constructTreeMatrix_spec hn M (by decide : 7 ≤ 7) hG hmin
   refine ⟨hroot, ⟨hle, hspan, htree, ?_⟩, hscans, hsteps⟩
-  rw [degree_seven_stages.1, degree_seven_stages.2.2.2.2, div_mul_eq_mul_div] at hbound
-  have hq := (div_le_iff₀ (by decide : (0 : ℚ) < 46189)).mp hbound
-  rw [mul_comm _ (46189 : ℚ)] at hq
-  exact_mod_cast hq
+  exact (degree_seven_bound_iff ..).mp hbound
 
 end ManyLeaves
