@@ -30,6 +30,21 @@ theorem progress_of_counts {C D : Finset V} (h : Expands G C D) {n k m : ℕ}
   unfold credit
   omega
 
+/-- Iterating potential-preserving expansions terminates because each
+such expansion strictly increases the number of covered vertices. -/
+theorem exists_maximal_credit_extension (C : Finset V) :
+    ∃ D : Finset V, Expands G C D ∧ credit G C ≤ credit G D ∧ ¬ Progress G D := by
+  induction C using (measure fun C : Finset V => Fintype.card V - (covered G C).card).wf.induction with
+  | h C ih =>
+    by_cases h : Progress G C
+    · obtain ⟨D, hCD, hlt, hcredit⟩ := h
+      have hle := card_le_univ (covered G D)
+      obtain ⟨E, hDE, hgain, hstop⟩ := ih D (by
+        change Fintype.card V - (covered G D).card < Fintype.card V - (covered G C).card
+        omega)
+      exact ⟨E, hCD.trans hDE, hcredit.trans hgain, hstop⟩
+    · exact ⟨C, Expands.refl C, le_rfl, h⟩
+
 /-- The potential of the initial star in Section 2.1. -/
 theorem initial_credit (r : V) (hr : 6 ≤ G.degree r) : 13 ≤ credit G {r} := by
   rw [credit, covered_singleton, card_insert_of_notMem (G.notMem_neighborFinset_self r),

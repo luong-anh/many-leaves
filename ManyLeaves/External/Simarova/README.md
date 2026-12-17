@@ -1,21 +1,23 @@
 # Simarova’s degree-six bound
 
-E. N. Simarova proves that every connected simple graph of minimum degree six
-has a spanning tree with at least $11n/21$ leaves. The Russian original
-appeared in 2017, pp. 112–131, and the English translation in 2019,
-pp. 542–553. Jahanbekam uses the coefficient as a comparison for larger
-minimum degrees. `DegreeSixBound` states the exact-degree form and
-`Paper.simarova_inherited` transfers it to minimum degree at least six.
-[Russian original](https://www.mathnet.ru/eng/znsl6525) ·
+E. N. Simarova proves that a connected simple graph on $n$ vertices with
+minimum degree six has a spanning tree with at least $11n/21$ leaves. The
+Russian original appeared in 2017, pp. 112–131, and the English translation in
+2019, pp. 542–553. Jahanbekam uses the coefficient for comparison at larger
+minimum degrees. [Russian original](https://www.mathnet.ru/eng/znsl6525) ·
 [English translation](https://doi.org/10.1007/s10958-018-4132-2)
 
-| Source | Lean status |
-| --- | --- |
-| Sections 1–2 | [Expansion.lean](Expansion.lean) defines the scaled potential $8L+M-5N$, proves the initial star bound, and checks the elementary moves for three or more new children and outside stars. The closed-neighborhood representation covers all neighbors of each expanded vertex. This subsumes attaching extra children to an internal vertex in Section 2.2. |
-| Section 3, through Corollary 1 | [DistanceTwo.lean](DistanceTwo.lean) reduces a stalled distance-two configuration to a boundary vertex with three old neighbors and three pairwise adjacent outside neighbors of degree six. The proof counts old contacts across the second vertex’s closed neighborhood and exchanges the roles of the outside neighbors. It also bounds the remaining neighbors after the expansion and derives Corollary 1 by counting. Lemma 5 and the subsequent overlap cases remain. |
-| Section 4 | [PairPacking.lean](PairPacking.lean) constructs disjoint pairs of reserved outside neighbors and counts their attachment. A maximal packing suffices to give at most one unreserved outside neighbor per unchosen covered vertex. The local moves, the loss bound for the global attachment, and the treatment of later expansions remain. |
-| Section 5 | [SingleContact.lean](SingleContact.lean) proves a potential-preserving move when every outside vertex has a covered neighbor and each covered vertex has at most one outside neighbor. A vertex of maximum outside degree gives one proof for the four cases. |
-| Section 6 | [Expansion.lean](Expansion.lean) derives $11n/21$ from the terminal loss and incidence counts. [Bound.lean](Bound.lean) combines the verified steps into `leaf_bound_of_completion`, which takes the remaining distance-two and global completion lemmas explicitly. |
+[Bound.lean](Bound.lean) assembles Simarova’s dead-leaf argument. The proof of
+`leaf_bound` works whenever every vertex has degree at least six.
+`degree_six_bound` proves the exact-degree statement `DegreeSixBound`.
+Jahanbekam’s introduction and Remark 10 use `leaf_bound` directly.
+[Paper comparisons](../../IntroStatements.lean)
 
-The introduction and Remark 10 still take `DegreeSixBound` as a named
-hypothesis pending the remaining expansion proofs.
+| Source | Lean proof |
+| --- | --- |
+| Sections 1–2 | [Expansion.lean](Expansion.lean) scales the potential to $8L+M-5N$, verifies the initial star, and checks the elementary moves. Expanding a vertex covers its entire neighborhood, which also accounts for the internal attachments in Section 2.2. |
+| Section 3 | [DistanceTwo.lean](DistanceTwo.lean) derives the triangle and Corollary 1. [DistanceTwoOverlap.lean](DistanceTwoOverlap.lean) proves the three extra neighbors form a clique. [OverlapCounting.lean](OverlapCounting.lean) counts incidences from Corollary 1, ruling out disjoint triples and intersections of size one. The union has size three or four. [OverlapCompletion.lean](OverlapCompletion.lean) handles those possibilities and verifies the expansions of Figures 13–15. |
+| Sections 4.1–4.2 | [PairPacking.lean](PairPacking.lean) chooses a largest disjoint packing, which supplies the residual one-neighbor property used from the source’s minimum saturating packing. [SelectiveExpansion.lean](SelectiveExpansion.lean) attaches chosen children and accounts for leaves whose remaining neighbors are all reserved. It registers advance credits at initialization. [LocalRepair.lean](LocalRepair.lean) preserves them through the local attachments and leaves each expanded vertex with no unreserved neighbor outside the partial tree. |
+| Section 4.3 | [NormalizedAttachment.lean](NormalizedAttachment.lean) counts three, four, or five old contacts per attached unreserved vertex. The proof keeps vertices of the source’s set $R$ with more than five old contacts for the global attachment, since five suffice. [GlobalAttachment.lean](GlobalAttachment.lean) chooses a parent for each attached vertex, counts the new dead leaves from the number of newly expanded vertices, and bounds the loss by $2y+z$ in the scaled potential. |
+| Sections 4.3–5 | [AfterAttachment.lean](AfterAttachment.lean) uses the original contacts to pay for any subsequent two-neighbor expansion. [SingleContact.lean](SingleContact.lean) combines the Section 5 cases by choosing a vertex of maximum outside degree. [GlobalCompletion.lean](GlobalCompletion.lean) combines these steps with the single lossy attachment. |
+| Section 6 | [Expansion.lean](Expansion.lean) derives $2y+z\le 2n/7$ and the $11n/21$ leaf bound. The Russian original’s interim prose on p. 130 prints a factor $2/5$ where the preceding display and the final calculation on p. 131 use $1/5$. Lean follows the displays. |

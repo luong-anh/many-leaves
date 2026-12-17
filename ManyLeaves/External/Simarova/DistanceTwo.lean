@@ -13,7 +13,9 @@ namespace ManyLeaves.Literature.Simarova
 variable {V : Type*} [Fintype V] [DecidableEq V]
 variable (G : SimpleGraph V) [DecidableRel G.Adj]
 
-private theorem no_contact_outside {C : Finset V} {a b : V}
+/-- A neighbor without contacts to the covered set lies outside it when
+the vertex it meets is outside. -/
+theorem no_contact_outside {C : Finset V} {a b : V}
     (ha : a ∉ covered G C) (hab : G.Adj a b) (hb : (touching G C b).card = 0) :
     b ∉ covered G C := by
   intro h

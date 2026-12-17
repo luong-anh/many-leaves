@@ -260,20 +260,15 @@ theorem linial_failure (alonWormald : Literature.AlonWormald.RandomNonleaves)
   nlinarith only [hleaf, hno, hqr, hstrict]
 
 /-- Inheriting the Simarova guarantee (`intro:inherited`). -/
-theorem simarova_inherited {n d : ℕ} (simarova : Literature.Simarova.DegreeSixBound (Fin n))
-    (hd : 6 ≤ d) (hn : d < n) :
+theorem simarova_inherited {n d : ℕ} (hd : 6 ≤ d) (hn : d < n) :
     (11 / 21 : ℚ) * n ≤ (guaranteedLeaves n d : ℚ) := by
   apply rationalGuarantee hn
   intro G _ hc hm
-  obtain ⟨H, inst, hle, hconn, hdeg⟩ := exactMinimumSpanningSubgraph (by decide : 3 ≤ 6) G hc
-    (fun v => hd.trans (hm v))
-  let := inst
-  simpa only [Fintype.card_fin] using transportLeafBound hle (simarova H hconn hdeg)
+  simpa only [Fintype.card_fin] using Literature.Simarova.leaf_bound G hc (fun v => hd.trans (hm v))
 
 /-- **Remark 10** (`rem:small-compare`). For every feasible graph order in degrees
 three through six, the cited guarantees are strictly stronger than the recurrence. -/
 theorem small_degree_stronger_guarantee {n d : ℕ}
-    (simarova : Literature.Simarova.DegreeSixBound (Fin n))
     (hd : 3 ≤ d) (h6 : d ≤ 6) (hn : d < n) :
     eta d (lastStage d) * n < (guaranteedLeaves n d : ℚ) := by
   obtain ⟨h3,h4,h5,h6'⟩ := small_degree_comparison
@@ -285,7 +280,7 @@ theorem small_degree_stronger_guarantee {n d : ℕ}
       (by linarith only [kleitmanWest_degree4 hn])
   · exact (mul_lt_mul_of_pos_right h5 hnq).trans_le
       (by linarith only [griggsWu_degree5 hn])
-  · exact (mul_lt_mul_of_pos_right h6' hnq).trans_le (simarova_inherited simarova le_rfl hn)
+  · exact (mul_lt_mul_of_pos_right h6' hnq).trans_le (simarova_inherited le_rfl hn)
 
 /-- The cited domination bound of Alon gives an explicit leaf ratio
 (`intro:best-known`). -/
