@@ -3,7 +3,8 @@ module
 public import ManyLeaves.External.GriggsWu.Bounds
 public import ManyLeaves.External.GriggsWu.Saw
 public import ManyLeaves.External.GriggsWu.TwoContacts
-public import ManyLeaves.External.GriggsWu.ThreeContacts
+public import ManyLeaves.External.GriggsWu.TwoCommon
+public import ManyLeaves.External.GriggsWu.OneCommon
 import Mathlib.Tactic.Linarith
 
 public section
@@ -15,15 +16,14 @@ namespace ManyLeaves.Literature.GriggsWu
 variable {V : Type*} [Fintype V] [DecidableEq V]
 variable (G : SimpleGraph V) [DecidableRel G.Adj]
 
-/-- All expansion rules except the two overlapping-triple cases of O5
-give a credit-preserving enlargement of the core. -/
-theorem progress_or_three_contact_overlap (hc : G.Connected) (hd : ∀ v, 5 ≤ G.degree v)
+/-- All expansion rules except the one-common-vertex case of O5 give a
+credit-preserving enlargement of the core. -/
+theorem progress_or_one_common (hc : G.Connected) (hd : ∀ v, 5 ≤ G.degree v)
     {C : Finset V} (hC : (G.induce (C : Set V)).Connected) (ht : covered G C ≠ univ) :
     Progress G C ∨
       (∀ r ∈ covered G C, (fresh G C r).card ≤ 1) ∧
         (∀ w ∉ covered G C, 0 < (touching G C w).card → 3 ≤ (touching G C w).card) ∧
-        ∃ u ∉ covered G C, (touching G C u).card = 3 ∧ G.degree u = 5 ∧
-          ThreeContactOverlap G C u := by
+        ∃ u, ThreeContactOverlap G C u 1 := by
   by_cases hn : Progress G C
   · exact .inl hn
   have htwo (r : V) (hr : r ∈ covered G C) : (fresh G C r).card ≤ 2 := by
@@ -64,7 +64,11 @@ theorem progress_or_three_contact_overlap (hc : G.Connected) (hd : ∀ v, 5 ≤ 
   have h3 : (touching G C v).card = 3 := by omega
   have hmin3 (w : V) (hw : w ∉ covered G C) (hp : 0 < (touching G C w).card) :
       3 ≤ (touching G C w).card := h3 ▸ hmin w hw hp
-  exact .inr ⟨hs,hmin3,v,hv,h3,hv5,three_contact_overlap G hd hs hn hv h3 hv5 hmin3⟩
+  obtain ⟨k, hk, hk', hov⟩ := three_contact_overlap G hd hs hn hv h3 hv5 hmin3
+  by_cases h : k = 1
+  · exact .inr ⟨hs,hmin3,v,h ▸ hov⟩
+  · have he : k = 2 := by omega
+    exact .inl (two_common_progress G hd hs hmin3 (he ▸ hov))
 
 private theorem grow_to_cover
     (hstep : ∀ C : Finset V, (G.induce (C : Set V)).Connected →
@@ -84,7 +88,7 @@ private theorem grow_to_cover
     exact ⟨E,hE,hEt,hcredit.trans hEc⟩
 
 /-- The initialization, potential-preserving induction and terminal rounding
-from Griggs–Wu, Theorem 2. The expansion lemma is the remaining input. -/
+from Griggs–Wu, Theorem 2, given the local expansion lemma. -/
 theorem leaf_bound_of_progress (hc : G.Connected) (hd : ∀ v, 5 ≤ G.degree v)
     (hstep : ∀ C : Finset V, (G.induce (C : Set V)).Connected →
       covered G C ≠ univ → Progress G C) :
@@ -111,19 +115,20 @@ theorem leaf_bound_of_progress (hc : G.Connected) (hd : ∀ v, 5 ≤ G.degree v)
   have hs : 2 * (C.card : ℚ) + 4 ≤ Fintype.card V := by exact_mod_cast hsize
   linarith only [hs,hcount]
 
-/-- It suffices to prove the local expansion lemma when the two triples
-in Griggs–Wu, Lemma 3, share one or two vertices. -/
-theorem leaf_bound_of_three_contact_overlap (hc : G.Connected) (hd : ∀ v, 5 ≤ G.degree v)
-    (overlapProgress : ∀ (C : Finset V) (u : V),
-      (∀ r ∈ covered G C, (fresh G C r).card ≤ 1) →
-      (∀ w ∉ covered G C, 0 < (touching G C w).card → 3 ≤ (touching G C w).card) →
-      u ∉ covered G C → (touching G C u).card = 3 → G.degree u = 5 →
-      ThreeContactOverlap G C u → Progress G C) :
+/-- Griggs–Wu, Theorem 2. The source's expansion argument gives a spanning
+tree with at least half the graph's order plus two leaves. -/
+theorem leaf_bound (hc : G.Connected) (hd : ∀ v, 5 ≤ G.degree v) :
     HasLeafBound G ((Fintype.card V : ℚ) / 2 + 2) := by
   apply leaf_bound_of_progress G hc hd
   intro C hC ht
-  rcases progress_or_three_contact_overlap G hc hd hC ht with h | ⟨hs,hm,u,hu,hut,hd5,hov⟩
+  rcases progress_or_one_common G hc hd hC ht with h | ⟨hs,hm,u,hov⟩
   · exact h
-  · exact overlapProgress C u hs hm hu hut hd5 hov
+  · exact one_common_progress G hd hs hm hov
+
+/-- The exact-minimum specialization of Griggs–Wu, Theorem 2. -/
+theorem degreeFive (V : Type*) [Fintype V] : DegreeFiveBound V := by
+  classical
+  intro G _ hc hmin
+  exact leaf_bound G hc fun v => hmin ▸ G.minDegree_le_degree v
 
 end ManyLeaves.Literature.GriggsWu

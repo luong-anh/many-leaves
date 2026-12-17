@@ -138,7 +138,7 @@ private theorem overlapping_triple_degrees {C D : Finset V} {u x y : V}
 The two triples have no neighbors in the old tree and overlap in
 one or two vertices, since the disjoint and equal triples pay for
 their expansions directly. -/
-@[expose] def ThreeContactOverlap (C : Finset V) (u : V) : Prop :=
+@[expose] def ThreeContactOverlap (C : Finset V) (u : V) (k : ℕ) : Prop :=
     ∃ r ∈ touching G C u, ∃ x y : V, x ≠ y ∧ fresh G C u = {x,y} ∧ G.Adj x y ∧
       G.degree x = 5 ∧ G.degree y = 5 ∧
       let D := insert u (insert r C)
@@ -152,14 +152,14 @@ their expansions directly. -/
       (∀ a ∈ fresh G D y,
         G.degree a ≤ 6 ∧ (a ∉ fresh G D x → G.degree a = 5) ∧
         (a ∉ fresh G D x ∨ G.degree a = 6 → ∀ b ∈ fresh G D y, b ≠ a → G.Adj a b)) ∧
-      1 ≤ (fresh G D x ∩ fresh G D y).card ∧ (fresh G D x ∩ fresh G D y).card ≤ 2
+      (fresh G D x ∩ fresh G D y).card = k
 
 theorem three_contact_overlap {C : Finset V} {u : V} (hd : ∀ w, 5 ≤ G.degree w)
     (hs : ∀ w ∈ covered G C, (fresh G C w).card ≤ 1)
     (hn : ¬ Progress G C) (hu : u ∉ covered G C)
     (huT : (touching G C u).card = 3) (hu5 : G.degree u = 5)
     (ht : ∀ w ∉ covered G C, 0 < (touching G C w).card → 3 ≤ (touching G C w).card) :
-    ThreeContactOverlap G C u := by
+    ∃ k, 1 ≤ k ∧ k ≤ 2 ∧ ThreeContactOverlap G C u k := by
   have hf := touching_partition G C u
   obtain ⟨x,y,hxy,hXY⟩ := card_eq_two.mp (by omega : (fresh G C u).card = 2)
   obtain ⟨r,hr⟩ := card_pos.mp (by omega : 0 < (touching G C u).card)
@@ -200,7 +200,7 @@ theorem three_contact_overlap {C : Finset V} {u : V} (hd : ∀ w, 5 ≤ G.degree
       exact second_child_no_contacts G hs hn hu hr (fun v hv hh => (ht v hv hh).trans' (by decide))
         hw hh (by change credit G C + 5 ≤ credit G D + 3 * (fresh G D w).card; omega) hE
     exact (mem_union.mp ha).elim (help hx) (help hy)
-  refine ⟨r,hr,x,y,hxy,hXY,hcl y hy hxy,hxd,hyd,hE,hD,hCov,hB',hxf,hyf,hnold,?_,?_,hp,hq⟩
+  refine ⟨_,hp,hq,r,hr,x,y,hxy,hXY,hcl y hy hxy,hxd,hyd,hE,hD,hCov,hB',hxf,hyf,hnold,?_,?_,rfl⟩
   · intro a ha
     exact overlapping_triple_degrees G hd hn hE hB' hCov (mem_insert_self ..) hxf ha
       (hnold a (mem_union_left _ ha))

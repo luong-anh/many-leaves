@@ -5,7 +5,7 @@ import Mathlib.Combinatorics.SimpleGraph.DeleteEdges
 public import ManyLeaves.External.Alon.Bound
 public import ManyLeaves.External.AlonWormald.RandomRegular
 public import ManyLeaves.External.CaroWestYuster.ConnectedDomination
-public import ManyLeaves.External.GriggsWu.Bounds
+public import ManyLeaves.External.GriggsWu.DegreeFive
 public import ManyLeaves.External.KleitmanWest.DegreeThree
 public import ManyLeaves.External.KleitmanWest.DegreeFour
 public import ManyLeaves.External.KleitmanWest.UpperBound
@@ -192,14 +192,11 @@ theorem kleitmanWest_degree4 {n : ℕ} (hn : 4 < n) : (2 * (n : ℚ) + 8) / 5 �
   intro G _ hc hm
   simpa only [Fintype.card_fin] using Literature.KleitmanWest.degreeFour (Fin n) G hc hm
 
-/-- Griggs–Wu's degree-five guarantee transported from the exact-minimum statement. -/
-theorem griggsWu_degree5 {n : ℕ} (bound : Literature.GriggsWu.DegreeFiveBound (Fin n))
-    (hn : 5 < n) : (n : ℚ) / 2 + 2 ≤ guaranteedLeaves n 5 := by
+/-- Griggs–Wu's degree-five guarantee with its additive term. -/
+theorem griggsWu_degree5 {n : ℕ} (hn : 5 < n) : (n : ℚ) / 2 + 2 ≤ guaranteedLeaves n 5 := by
   apply rationalGuarantee hn
   intro G _ hc hm
-  obtain ⟨H, inst, hle, hconn, hdeg⟩ := exactMinimumSpanningSubgraph (by decide : 3 ≤ 5) G hc hm
-  let := inst
-  simpa only [Fintype.card_fin] using transportLeafBound hle (bound H hconn hdeg)
+  simpa only [Fintype.card_fin] using Literature.GriggsWu.leaf_bound G hc hm
 
 /-- Linial's conjecture at a fixed degree (`intro:linial`). The additive constant
 is chosen before the order of the graph. -/
@@ -209,7 +206,6 @@ def LinialAt (d : ℕ) : Prop :=
 
 /-- The cited small-degree results settle Linial's conjecture in degrees 3–5. -/
 theorem linial_small {d : ℕ}
-    (griggsWu : ∀ n, Literature.GriggsWu.DegreeFiveBound (Fin n))
     (hd : 3 ≤ d) (h5 : d ≤ 5) : LinialAt d := by
   interval_cases d
   · refine ⟨2, fun n hn => ?_⟩
@@ -217,7 +213,7 @@ theorem linial_small {d : ℕ}
   · refine ⟨8/5, fun n hn => ?_⟩
     convert kleitmanWest_degree4 hn using 1; push_cast; ring
   · refine ⟨2, fun n hn => ?_⟩
-    convert griggsWu_degree5 (griggsWu n) hn using 1; push_cast; ring
+    convert griggsWu_degree5 hn using 1; push_cast; ring
 
 /-- Failure of Linial's conjecture for every sufficiently large minimum degree
 (`intro:failure`). -/
@@ -277,7 +273,6 @@ theorem simarova_inherited {n d : ℕ} (simarova : Literature.Simarova.DegreeSix
 /-- **Remark 10** (`rem:small-compare`). For every feasible graph order in degrees
 three through six, the cited guarantees are strictly stronger than the recurrence. -/
 theorem small_degree_stronger_guarantee {n d : ℕ}
-    (griggsWu : Literature.GriggsWu.DegreeFiveBound (Fin n))
     (simarova : Literature.Simarova.DegreeSixBound (Fin n))
     (hd : 3 ≤ d) (h6 : d ≤ 6) (hn : d < n) :
     eta d (lastStage d) * n < (guaranteedLeaves n d : ℚ) := by
@@ -289,7 +284,7 @@ theorem small_degree_stronger_guarantee {n d : ℕ}
   · exact (mul_lt_mul_of_pos_right h4 hnq).trans_le
       (by linarith only [kleitmanWest_degree4 hn])
   · exact (mul_lt_mul_of_pos_right h5 hnq).trans_le
-      (by linarith only [griggsWu_degree5 griggsWu hn])
+      (by linarith only [griggsWu_degree5 hn])
   · exact (mul_lt_mul_of_pos_right h6' hnq).trans_le (simarova_inherited simarova le_rfl hn)
 
 /-- The cited domination bound of Alon gives an explicit leaf ratio
