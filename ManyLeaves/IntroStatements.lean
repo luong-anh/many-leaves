@@ -7,6 +7,7 @@ public import ManyLeaves.External.AlonWormald.RandomRegular
 public import ManyLeaves.External.CaroWestYuster.ConnectedDomination
 public import ManyLeaves.External.GriggsWu.Bounds
 public import ManyLeaves.External.KleitmanWest.DegreeThree
+public import ManyLeaves.External.KleitmanWest.DegreeFour
 public import ManyLeaves.External.Simarova.Bound
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Linarith
@@ -152,11 +153,10 @@ theorem kleitmanWest_degree3 {n : ℕ} (hn : 3 < n) : (n : ℚ) / 4 + 2 ≤ guar
   simpa only [Fintype.card_fin] using Literature.KleitmanWest.degreeThree (Fin n) G hc hm
 
 /-- Kleitman–West's degree-four guarantee with its additive term. -/
-theorem kleitmanWest_degree4 {n : ℕ} (bound : Literature.KleitmanWest.DegreeFourBound (Fin n))
-    (hn : 4 < n) : (2 * (n : ℚ) + 8) / 5 ≤ guaranteedLeaves n 4 := by
+theorem kleitmanWest_degree4 {n : ℕ} (hn : 4 < n) : (2 * (n : ℚ) + 8) / 5 ≤ guaranteedLeaves n 4 := by
   apply rationalGuarantee hn
   intro G _ hc hm
-  simpa only [Fintype.card_fin] using bound G hc hm
+  simpa only [Fintype.card_fin] using Literature.KleitmanWest.degreeFour (Fin n) G hc hm
 
 /-- Griggs–Wu's degree-five guarantee transported from the exact-minimum statement. -/
 theorem griggsWu_degree5 {n : ℕ} (bound : Literature.GriggsWu.DegreeFiveBound (Fin n))
@@ -175,14 +175,13 @@ def LinialAt (d : ℕ) : Prop :=
 
 /-- The cited small-degree results settle Linial's conjecture in degrees 3–5. -/
 theorem linial_small {d : ℕ}
-    (kleitmanWestFour : ∀ n, Literature.KleitmanWest.DegreeFourBound (Fin n))
     (griggsWu : ∀ n, Literature.GriggsWu.DegreeFiveBound (Fin n))
     (hd : 3 ≤ d) (h5 : d ≤ 5) : LinialAt d := by
   interval_cases d
   · refine ⟨2, fun n hn => ?_⟩
     convert kleitmanWest_degree3 hn using 1; push_cast; ring
   · refine ⟨8/5, fun n hn => ?_⟩
-    convert kleitmanWest_degree4 (kleitmanWestFour n) hn using 1; push_cast; ring
+    convert kleitmanWest_degree4 hn using 1; push_cast; ring
   · refine ⟨2, fun n hn => ?_⟩
     convert griggsWu_degree5 (griggsWu n) hn using 1; push_cast; ring
 
@@ -244,7 +243,6 @@ theorem simarova_inherited {n d : ℕ} (simarova : Literature.Simarova.DegreeSix
 /-- **Remark 10** (`rem:small-compare`). For every feasible graph order in degrees
 three through six, the cited guarantees are strictly stronger than the recurrence. -/
 theorem small_degree_stronger_guarantee {n d : ℕ}
-    (kleitmanWestFour : Literature.KleitmanWest.DegreeFourBound (Fin n))
     (griggsWu : Literature.GriggsWu.DegreeFiveBound (Fin n))
     (simarova : Literature.Simarova.DegreeSixBound (Fin n))
     (hd : 3 ≤ d) (h6 : d ≤ 6) (hn : d < n) :
@@ -255,7 +253,7 @@ theorem small_degree_stronger_guarantee {n d : ℕ}
   · exact (mul_lt_mul_of_pos_right h3 hnq).trans_le
       (by linarith only [kleitmanWest_degree3 hn])
   · exact (mul_lt_mul_of_pos_right h4 hnq).trans_le
-      (by linarith only [kleitmanWest_degree4 kleitmanWestFour hn])
+      (by linarith only [kleitmanWest_degree4 hn])
   · exact (mul_lt_mul_of_pos_right h5 hnq).trans_le
       (by linarith only [griggsWu_degree5 griggsWu hn])
   · exact (mul_lt_mul_of_pos_right h6' hnq).trans_le (simarova_inherited simarova le_rfl hn)
