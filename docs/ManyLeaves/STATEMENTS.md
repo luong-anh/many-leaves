@@ -18,7 +18,7 @@ Each label in the route table identifies a source claim. It includes the origina
 - The small-degree recurrence applies to degrees 3 through 6. At degree 2 the initial coefficient divides by zero in the rational formula as printed, and the prescribed last stage is negative.
 - Expanding a leaf changes its leaf status exactly when the expansion adds a child. Lemma 5 already accounts for empty expansion in E1 and E3.
 - Corollary 9 and the abstract use the exact guarantee with decimals displayed to four places. The leaf-bound column rounds upward at degrees 7, 14, 17, 18, 19, 22, 23 and 24. Corollary 8 uses the strict lower comparison with 0.5455.
-- The comparison guaranteed by Corollary 9 is to the inherited coefficient 11/21. Alon’s earlier Theorem 2.3 gives an explicit coefficient exceeding 11/21 at degree 13. Lean checks the strict coefficient inequality in `alon_degree13`. The cited domination theorem and its leaf consequence have proof placeholders at this stage. The abstract’s general priority claim is recorded as a historical assertion. [Alon, Theorem 2.3](https://web.math.princeton.edu/~nalon/PDFS/nonleaves1.pdf#page=3)
+- The comparison guaranteed by Corollary 9 is to the inherited coefficient 11/21. Alon’s earlier Theorem 2.3 gives an explicit coefficient exceeding 11/21 at degree 13. Lean checks the strict coefficient inequality in `alon_degree13`. The cited domination theorem and its leaf consequence are proved in Lean. The abstract’s general priority claim is recorded as a historical assertion. [Alon, Theorem 2.3](https://web.math.princeton.edu/~nalon/PDFS/nonleaves1.pdf#page=3)
 - The statement about rapidly growing heights gives no rate or quantifiers. The open status of Linial’s conjecture at degree six is a literature question. The conjecture itself is represented by the proposition `LinialAt`.
 
 ## Representations
@@ -29,6 +29,8 @@ Each label in the route table identifies a source claim. It includes the origina
 - Theorem 1 uses a single finite-alphabet Turing machine over binary adjacency matrices. The matrix conversion preserves adjacency and degree. The matrix code stores the order in unary followed by a separator and the entries in row order. The executable’s graph correctness already has a matrix formulation. The polynomial-time implementation in this machine model is a proof obligation distinct from the existing polynomial operation count. For Remark 11, the linear attachment cost counts processing cached parent choices and elementary graph updates. `remark11_polynomial` states the uniform machine-time claim with the degree supplied in the input.
 
 ## Citation scope
+
+The [cited results ledger](../../ManyLeaves/External/README.md) records which proofs are checked and which source results remain explicit hypotheses.
 
 Kleitman–West’s Theorems 1, 2 and 4 supply the divisible-order sharpness witnesses and degree-three and degree-four estimates. The degree-five estimate is stated for minimum degree five and Simarova’s bound for minimum degree six. The exact-minimum spanning-subgraph reduction is stated separately to transport those bounds to minimum degree at least the cited value. Storer’s cubic reference is covered by the degree-three guarantee on cubic graphs. [Kleitman–West](https://dwest.web.illinois.edu/pubs/manyleaf.pdf) · [Griggs–Wu](https://doi.org/10.1016/0012-365X(92)90331-9) · [Simarova](https://www.mathnet.ru/eng/znsl6525) · [Storer](https://doi.org/10.1016/0020-0190(81)90141-1)
 

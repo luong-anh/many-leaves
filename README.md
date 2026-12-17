@@ -15,6 +15,10 @@ The extremal formulation defines $\ell(n,\delta)$ on labeled graphs, proves the 
 
 The algorithm starts at a maximum-degree vertex, searches for the paper's E1, E2, and E3 moves, and records their expansion order. Stage zero saves a neighboring tree vertex for each outside vertex while checking E3. After replaying the expansions, the algorithm scans those saved pairs once to attach the remaining vertices, with at most $n$ charged inspections. `constructTreeMatrix_spec` verifies the returned edges and bounds the recorded cost by `6 * n^4` in the formal query cost model. The model charges for adjacency queries and state updates. Compiled runtime also depends on the implementation of the underlying data structures. [Search](ManyLeaves/Search.lean) · [Tree construction](ManyLeaves/TreeOutput.lean) · [Cost bound](ManyLeaves/Algorithm.lean)
 
+## Proof status
+
+The executable leaf guarantees above are checked. The statements for the paper’s proof route and the polynomial machine-time claims still have proof placeholders. The literature comparisons that use unfinished cited results take them as explicit hypotheses. [Statement baseline](docs/ManyLeaves/STATEMENTS.md) · [Cited results](ManyLeaves/External/README.md)
+
 ## Build
 
 Install [elan](https://lean-lang.org/install/manual/) and run these commands from the repository root. The toolchain and dependency manifest pin Lean and mathlib.
@@ -24,6 +28,8 @@ lake exe cache get \
   Mathlib.Combinatorics.SimpleGraph.Star \
   Mathlib.Combinatorics.SimpleGraph.DegreeSum \
   Mathlib.Combinatorics.Enumerative.DoubleCounting \
+  Mathlib.Analysis.SpecialFunctions.Log.Basic \
+  Mathlib.Computability.TuringMachine.Computable \
   Mathlib.Data.List.OfFn \
   Mathlib.Data.Rat.Floor \
   Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.NormNum

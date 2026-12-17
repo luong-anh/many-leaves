@@ -2,24 +2,25 @@ module
 
 public import ManyLeaves.External.SpanningTree
 
-public section
+@[expose] public section
 namespace ManyLeaves.Literature.KleitmanWest
 
-variable {V : Type*} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj]
-
 /-- **Kleitman–West, Theorem 2** (`ext:kw3`). The degree-three guarantee. -/
-theorem degreeThree (hc : G.Connected) (hd : ∀ v, 3 ≤ G.degree v) :
-    HasLeafBound G ((Fintype.card V : ℚ) / 4 + 2) := by sorry
+def DegreeThreeBound (V : Type*) [Fintype V] : Prop :=
+  ∀ (G : SimpleGraph V) [DecidableRel G.Adj], G.Connected → (∀ v, 3 ≤ G.degree v) →
+    HasLeafBound G ((Fintype.card V : ℚ) / 4 + 2)
 
 /-- **Kleitman–West, Theorem 4** (`ext:kw4`). The degree-four guarantee. -/
-theorem degreeFour (hc : G.Connected) (hd : ∀ v, 4 ≤ G.degree v) :
-    HasLeafBound G ((2 * (Fintype.card V : ℚ) + 8) / 5) := by sorry
+def DegreeFourBound (V : Type*) [Fintype V] : Prop :=
+  ∀ (G : SimpleGraph V) [DecidableRel G.Adj], G.Connected → (∀ v, 4 ≤ G.degree v) →
+    HasLeafBound G ((2 * (Fintype.card V : ℚ) + 8) / 5)
 
 /-- **Kleitman–West, Theorem 1** (`intro:sharpness`), on orders divisible by
 the degree plus one. These witnesses preclude a larger leading coefficient. -/
-theorem upperBound {n d : ℕ} (hd : 3 ≤ d) (hn : d < n) (hdiv : (d+1) ∣ n) :
+def DivisibleOrderUpperBound : Prop :=
+  ∀ {n d : ℕ}, 3 ≤ d → d < n → (d+1) ∣ n →
     ∃ (H : SimpleGraph (Fin n)) (_ : DecidableRel H.Adj), H.Connected ∧
       (∀ v, d ≤ H.degree v) ∧ ∀ F : SimpleGraph (Fin n), F ≤ H → F.IsTree →
-        (leafCount F : ℚ) ≤ (((d : ℚ) - 2) / (d + 1)) * n + 2 := by sorry
+        (leafCount F : ℚ) ≤ (((d : ℚ) - 2) / (d + 1)) * n + 2
 
 end ManyLeaves.Literature.KleitmanWest

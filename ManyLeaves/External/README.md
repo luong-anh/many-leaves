@@ -1,0 +1,24 @@
+# Cited results
+
+The main leaf bounds of the paper use the local stage analysis. The cited graph results below supply the historical comparisons and the discussion of Linial’s conjecture.
+
+| Source | Lean status |
+| --- | --- |
+| **Alon, Theorem 2.3** | `Alon.bound` proves the connected-domination bound with the exact logarithm, constant 4 and additive term −2. `Paper.alon_leaf_ratio` translates it to the paper’s extremal leaf count. [Source](https://web.math.princeton.edu/~nalon/PDFS/nonleaves1.pdf#page=3) |
+| **Caro–West–Yuster, Theorem 1.1** | `CaroWestYuster.connectedDomination` proves the asymptotic form cited in the introduction by applying Alon’s explicit estimate. The degree threshold depends only on the relative error. [Source](https://doi.org/10.1137/S0895480199353780) |
+| **Kleitman–West, Theorems 1, 2 and 4** | `DivisibleOrderUpperBound`, `DegreeThreeBound` and `DegreeFourBound` name the outstanding source results. `cubic_init` proves the choice of seed in the cubic case of Theorem 2. The remaining arguments require the leaf-growth and dead-leaf accounts and the cyclic sharpness construction. [Source](https://dwest.web.illinois.edu/pubs/manyleaf.pdf) |
+| **Griggs–Wu and Simarova** | `DegreeFiveBound` and `DegreeSixBound` name the outstanding source results. The exact-minimum reduction and the spanning-tree transport to graphs of greater minimum degree are proved. `Paper.linial_small` and `Paper.simarova_inherited` take their cited inputs explicitly. [Griggs–Wu](https://doi.org/10.1016/0012-365X(92)90331-9) · [Simarova](https://www.mathnet.ru/eng/znsl6525) |
+| **Alon–Wormald and Wormald** | `RandomNonleaves` and `ConnectedWithHighProbability` name the outstanding fixed-degree probability estimates. Lean constructs a nonempty regular-graph sample space at arbitrarily large admissible orders and proves that the two estimates give connected counterexamples to Linial’s conjecture. [Alon–Wormald](https://users.monash.edu/~nwormald/papers/stars.pdf#page=4) · [Wormald](https://research.monash.edu/en/publications/the-asymptotic-connectivity-of-labelled-regular-graphs/) |
+| **Garey–Johnson, ND2** | `Paper.Complexity.GareyJohnsonDegreeFourHard` names the open formalization of the 4-regular restriction. This historical assertion has no callers in the proof of the leaf bounds. [Source](https://perso.limos.fr/~palafour/PAPERS/PDF/Garey-Johnson79.pdf#page=109) |
+
+## Alon’s argument
+
+The proof uses independent vertex selection and then adds every missed vertex. The binomial reciprocal identity controls the contribution of the selected vertices. For a vertex added to repair domination, the contribution is at most one. This inequality also covers two adjacent missed vertices, whose degrees in the completed induced graph can be positive. The finite sum and its normalization are checked directly in Lean.
+
+Connectivity is obtained by merging components. When there are more than `n / (d+1)` components, the closed neighborhoods of component representatives cannot be pairwise disjoint, so one added vertex merges components. At or below the threshold at most two added vertices suffice per merge. This gives the affine extension-cost bound used in the formalization, equivalent to the supporting-line estimate at `2n / (d+1)` in Alon’s averaging argument. [Alon, proof of Theorem 2.3](https://web.math.princeton.edu/~nalon/PDFS/nonleaves1.pdf#page=5)
+
+## Remaining work
+
+The current Mathlib pin supplies graph connectivity, induced graphs, component quotients, finite counting and binomial coefficients. Searches of its graph modules and public Lean developments located an independent formalization of the leaf–domination equivalence and candidate complexity libraries for Cook–Levin. The degree-specific bounds and the 4-regular reduction still need proofs at this pin. [Graph equivalence development](https://github.com/ssenge/eth-corollaries) · [Cook–Levin development](https://github.com/starpos/lean-np-complete)
+
+The small-degree layer starts with the degree-three augmentation argument and then needs the longer degree-four and degree-five sequences and the separate degree-six extremal analysis. The inventory estimate is 1,500–5,000 Lean lines across those results, subject to reuse of common growth and leaf-counting lemmas. The random-regular layer needs pairing-model counts and a transfer to uniformly sampled simple graphs. The hardness layer needs the restricted graph reduction, correctness and a polynomial-time encoding bridge to a compatible complexity library. The source propositions represent temporary proof obligations.
