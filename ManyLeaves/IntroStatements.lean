@@ -8,6 +8,7 @@ public import ManyLeaves.External.CaroWestYuster.ConnectedDomination
 public import ManyLeaves.External.GriggsWu.Bounds
 public import ManyLeaves.External.KleitmanWest.DegreeThree
 public import ManyLeaves.External.KleitmanWest.DegreeFour
+public import ManyLeaves.External.KleitmanWest.UpperBound
 public import ManyLeaves.External.Simarova.Bound
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Linarith
@@ -30,6 +31,39 @@ theorem guarantee_iff {n d m : ℕ} (hn : d < n) :
     let : Nonempty (Fin n) := ⟨⟨0, by omega⟩⟩
     obtain ⟨T, _, _, hm⟩ := h ⊤ SimpleGraph.connected_top (fun v => by simp; omega)
     exact Nat.le_findGreatest (hm.trans (by simpa using card_le_univ (leaves T))) h
+
+/-- The divisible-order witnesses bound the uniform guarantee from above. -/
+theorem kleitmanWest_divisible_upper {n d : ℕ}
+    (hd : 3 ≤ d) (hn : d < n) (hdiv : (d + 1) ∣ n) :
+    (guaranteedLeaves n d : ℚ) ≤ (((d : ℚ) - 2) / (d + 1)) * n + 2 := by
+  obtain ⟨G, inst, hc, hdeg, hupper⟩ :=
+    Literature.KleitmanWest.divisibleOrderUpperBound hd hn hdiv
+  let := inst
+  obtain ⟨T, hs, ht, hleaf⟩ := guaranteedLeaves_spec n d G hc hdeg
+  have hbound : Literature.HasLeafBound G (guaranteedLeaves n d : ℚ) :=
+    (leafBound_iff_subgraph _ _).mpr ⟨T, hs, ht, by exact_mod_cast hleaf⟩
+  obtain ⟨F, hFG, htF, hlF⟩ := hbound
+  exact hlF.trans (hupper F hFG htF)
+
+/-- At any fixed degree at least three, a larger coefficient than Linial's
+fails for every choice of additive constant. -/
+theorem linial_coefficient_sharp {d : ℕ} (hd : 3 ≤ d) {r : ℚ}
+    (hr : (((d : ℚ) - 2) / (d + 1)) < r) (c : ℚ) :
+    ∃ n : ℕ, d < n ∧ (guaranteedLeaves n d : ℚ) < r * n + c := by
+  let slope : ℚ := ((d : ℚ) - 2) / (d + 1)
+  have hgap : 0 < r - slope := sub_pos.mpr hr
+  obtain ⟨m, hm⟩ := exists_nat_gt (max 0 ((2 - c) / (r - slope)))
+  let n := (d + 1) * m
+  have hmpos : 0 < m := by
+    exact_mod_cast (le_max_left _ _).trans_lt hm
+  have hmn : m ≤ n := Nat.le_mul_of_pos_left _ (by omega)
+  have hdn : d < n := (Nat.lt_succ_self d).trans_le (Nat.le_mul_of_pos_right _ hmpos)
+  have hbound := kleitmanWest_divisible_upper hd hdn (show (d + 1) ∣ n from ⟨m, rfl⟩)
+  change (guaranteedLeaves n d : ℚ) ≤ slope * n + 2 at hbound
+  have hdiff := (div_lt_iff₀ hgap).mp ((le_max_right _ _).trans_lt hm)
+  have hmnq : (m : ℚ) ≤ n := by exact_mod_cast hmn
+  have hdiff' := hdiff.trans_le (mul_le_mul_of_nonneg_right hmnq hgap.le)
+  exact ⟨n, hdn, hbound.trans_lt (by linarith only [hdiff'])⟩
 
 /-- The paper's extremal identity (`intro:domination`) in threshold form.
 The domain excludes the two-vertex case. -/
