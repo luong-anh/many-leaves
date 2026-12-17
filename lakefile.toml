@@ -1,10 +1,22 @@
 name = "many-leaves"
-defaultTargets = ["ManyLeaves"]
+defaultTargets = ["ManyLeaves", "Palomar"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+maxSynthPendingDepth = 3
 
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.36.0"
+rev = "v4.37.0"
 
 [[lean_lib]]
 name = "ManyLeaves"
+globs = ["ManyLeaves", "ManyLeaves.+"]
+
+# Declare this library last so its roots take precedence over the ManyLeaves glob.
+[[lean_lib]]
+name = "Palomar"
+srcDir = "palomar"
+roots = ["ManyLeaves.Challenge", "ManyLeaves.Solution"]

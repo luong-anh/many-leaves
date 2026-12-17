@@ -13,16 +13,29 @@
 | Branch | `formalize-many-leaves` in the existing repository. Use a local commit for each milestone. |
 | Starting point | Existing compiled formalization at `1f4bffed99ea5ceffccdca6faa3dc3331b1f5dfa`. The project history already contains the original import at `d3be684`. |
 | Name and layout | Keep package `many-leaves` and Lean library `ManyLeaves`. Use `docs/ManyLeaves/` and, for packaging, `palomar/ManyLeaves/`. |
-| Baseline pins | Lean `v4.36.0` and Mathlib `v4.36.0` at `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. These pins apply during the inventory. |
-| Project phase toolchain | Lean and Mathlib `v4.37.0` are the target for Phase 2, subject to dependency compatibility. Both have released that version and it meets Palomar's stated version minimum of `v4.35.0-rc2`. [Lean release](https://github.com/leanprover/lean4/releases/tag/v4.37.0) · [Mathlib release](https://github.com/leanprover-community/mathlib4/releases/tag/v4.37.0) · [Palomar minimum](https://raw.githubusercontent.com/PalomarRegistry/PalomarSubmission/main/toolchains.json) |
-| Libraries | Mathlib is the only direct dependency. Assess proof dependencies and missing theory during the inventory. |
-| Compilation | Enabled. The Phase 0 baseline build passed with 2714 jobs on the existing pins. |
+| Inventory pins | Lean `v4.36.0` and Mathlib `v4.36.0` at `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. |
+| Project pins | Lean `v4.37.0` and Mathlib `v4.37.0` at `b19a33db3379b26e9dd8e640ee93c4f0548fca0a`. The shared Verso dependencies `Cli` and `plausible` have matching revisions. [Lean release](https://github.com/leanprover/lean4/releases/tag/v4.37.0) · [Mathlib release](https://github.com/leanprover-community/mathlib4/releases/tag/v4.37.0) · [Palomar minimum](https://raw.githubusercontent.com/PalomarRegistry/PalomarSubmission/main/toolchains.json) |
+| Libraries | Mathlib is the only direct dependency. The paper's main proofs use no cited theorem. The degree 3–6 guarantees in the historical comparisons are candidates for a reusable extremal graph theory package once their statements and use are reviewed. |
+| Compilation | Enabled. The default build includes `ManyLeaves` and the `Palomar` placeholders. It passed with 2777 jobs on the project pins. |
 | Packaging | Local Palomar packaging is the target. Comparator needs Linux with bubblewrap, which is unavailable on the current macOS host. |
 | Publishing | Ask separately before pushing, creating a remote repository, changing visibility, running Palomar preflight, submitting or registering. |
 | Credit | Sogol Jahanbekam is the paper's author. Git history records Anh Luong as the author of the original formalization commit. Confirm the human credits and maintainer for release. |
 | Code license | The repository has no code license file. Apache-2.0 is the workflow default to confirm for release. |
 
 A baseline axiom spot check found only `propext`, `Classical.choice` and `Quot.sound` for `degree_seven_many_leaves`, `general_many_leaves`, `constructTreeMatrix_spec` and `table_verified`. The full declaration audit is in Phase 6.
+
+## Library layout
+
+The existing modules under `ManyLeaves/` group the paper's results by topic. `ManyLeaves.lean` is the public import.
+
+| Paper section | Lean modules |
+| --- | --- |
+| Introduction and Theorem 1 | `Extremal`, `DegreeSeven` |
+| Algorithm and final attachment | `Basic`, `Search`, `TreeOutput`, `Attachment`, `Algorithm` |
+| Stage analysis and Theorem 7 | `Stages`, `PaperStages`, `Recurrence`, `General` |
+| Corollaries and numerical remarks | `Table` |
+
+New general lemmas belong under `ManyLeaves/Basic/`. Source-specific statements and adapters for the historical comparisons belong under `ManyLeaves/External/`. The Palomar library has separate roots for the Challenge and Solution placeholders in `palomar/ManyLeaves/`. [Paper proof dependencies](paper_routes.tsv)
 
 ## Version and prior-work search
 
@@ -32,9 +45,6 @@ The existing ManyLeaves project was the only matching formalization located. Sea
 
 ## Open decisions
 
-- Phase 1 determines the missing theory and estimates the work, including which results belong in external libraries or a separate package.
-- Phase 2 checks whether the target toolchain builds the baseline and supports any libraries identified in Phase 1.
+- Before the statement baseline, review the exact bounds and table rounding, the domains of the recurrence and connected-domination identity, and the historical comparisons.
 - Before Comparator verification, select a Linux environment with bubblewrap.
 - Before release, confirm the formalization's human credits, maintainer, code license, and permissions for each external action.
-
-No decision is required to start Phase 1 when requested.
