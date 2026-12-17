@@ -7,21 +7,7 @@ public import Mathlib.Data.List.OfFn
 open SimpleGraph Finset
 namespace ManyLeaves
 
-/-- The witnesses for the paper's three extension rules, in expansion order. -/
-inductive Move (V : Type*)
-  | e1 (leaf next : V)
-  | e2 (leaf : V)
-  | e3 (leaf next last : V)
-
 variable {V : Type*} [Fintype V] [DecidableEq V] {G : SimpleGraph V} [DecidableRel G.Adj]
-
-def Move.Legal (G : SimpleGraph V) [DecidableRel G.Adj] (C : Finset V)
-    (a b : ℕ) (zero : Bool) : Move V → Prop
-  | .e1 l w => l ∈ covered G C ∧ w ∉ covered G C ∧ G.Adj l w ∧
-      a < (freshNeighbors G C w).card
-  | .e2 l => l ∈ covered G C ∧ b < (freshNeighbors G C l).card
-  | .e3 l u w => zero = true ∧ l ∈ covered G C ∧ G.Adj l u ∧ G.Adj u w ∧
-      w ∉ covered G (covered G C)
 
 instance (C : Finset V) (a b : ℕ) (zero : Bool) (m : Move V) :
     Decidable (m.Legal G C a b zero) := by
@@ -199,19 +185,6 @@ def findMoveWithParents (G : SimpleGraph V) [DecidableRel G.Adj] (vs : List V)
   · subst i
     simp [findMoveWithParents, findMoveCosted, witnessEdges_cover hv]
   · simp [findMoveWithParents, hi]
-
-/-- Expansion order is stored in reverse for constant-time insertion. -/
-structure SearchState (V : Type*) where
-  core : Finset V
-  order : List V
-
-def SearchState.expand (S : SearchState V) (v : V) : SearchState V :=
-  ⟨insert v S.core, v :: S.order⟩
-
-def Move.apply (S : SearchState V) : Move V → SearchState V
-  | .e1 l w => (S.expand l).expand w
-  | .e2 l => S.expand l
-  | .e3 l u w => ((S.expand l).expand u).expand w
 
 /-- State-update cost of applying a move: one unit per core/order insertion. -/
 def Move.applyCost : Move V → ℕ

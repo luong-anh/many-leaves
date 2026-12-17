@@ -1,5 +1,6 @@
 module
 public import Mathlib.Data.Rat.Floor
+public import ManyLeaves.Defs
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
@@ -7,25 +8,6 @@ import Mathlib.Tactic.Positivity
 @[expose] public section
 open Finset
 namespace ManyLeaves
-
-/-- Last stage, the ceiling of (2δ − 7) / 3 for δ ≥ 7. -/
-def lastStage (d : ℕ) := (2 * d - 5) / 3
-/-- The E1 threshold before subtracting the stage index. -/
-abbrev aDelta (d : ℕ) := (2 * d + 1) / 3
-
-/-- Maximum outside degree allowed by E1 at saturation, aδ − i − 1. -/
-def outsideCap (d i : ℕ) := aDelta d - i - 1
-/-- The ceiling of (2δ − 4 − 3i) / 6 on the valid stage range. -/
-def beta (d i : ℕ) := (2 * d + 1 - 3 * i) / 6
-def c (d i : ℕ) : ℚ := (beta d i : ℚ) / (d - outsideCap d i : ℕ)
-def kappa (d : ℕ) : ℕ → ℚ
-  | 0 => 3 / (d - 2 : ℕ)
-  | i + 1 => 2 / (outsideCap d (i + 1) : ℚ)
-
-/-- Adjacent-stage form of Theorem 7. See `eta_paper_recurrence` for its sum form. -/
-def eta (d : ℕ) : ℕ → ℚ
-  | 0 => 1 / (1 + c d 0 + kappa d 0)
-  | i + 1 => (1 + c d i + kappa d (i + 1)) * eta d i / (1 + c d (i + 1) + kappa d (i + 1))
 
 theorem c_nonneg (d i : ℕ) : 0 ≤ c d i := by unfold c; positivity
 theorem kappa_nonneg (d i : ℕ) : 0 ≤ kappa d i := by cases i <;> unfold kappa <;> positivity

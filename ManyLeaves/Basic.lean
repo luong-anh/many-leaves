@@ -1,17 +1,12 @@
 module
 
-public import Mathlib.Combinatorics.SimpleGraph.Acyclic
-public import Mathlib.Combinatorics.SimpleGraph.DegreeSum
+public import ManyLeaves.Defs
 
 @[expose] public section
 open SimpleGraph Finset
 namespace ManyLeaves
 
 variable {V : Type*} [Fintype V] {G : SimpleGraph V}
-
-/-- Ambient vertices of degree one in the subgraph. -/
-noncomputable def leaves (T : G.Subgraph) : Finset V := by
-  classical exact univ.filter fun v => T.degree v = 1
 
 /-- The existence assertion of Theorem 1, with its fraction cleared. -/
 def HasManyLeaves (G : SimpleGraph V) : Prop :=
@@ -25,10 +20,6 @@ structure Core (G : SimpleGraph V) (r : V) (C : Finset V) : Prop where
     (∀ u ∈ C, ∀ v ∈ C, G.Adj u v → H.Adj u v) → ∀ v ∈ C, H.Reachable r v
 
 variable [DecidableEq V] [DecidableRel G.Adj]
-
-/-- Closed neighborhood. For a core of expanded vertices this is the covered tree vertex set. -/
-def covered (G : SimpleGraph V) [DecidableRel G.Adj] (C : Finset V) : Finset V :=
-  C ∪ univ.filter (fun v => ∃ u ∈ C, G.Adj u v)
 
 @[simp] theorem mem_covered {v : V} {C : Finset V} :
     v ∈ covered G C ↔ v ∈ C ∨ ∃ u ∈ C, G.Adj u v := by simp [covered]

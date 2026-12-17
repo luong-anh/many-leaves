@@ -8,25 +8,6 @@ namespace ManyLeaves
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {G : SimpleGraph V} [DecidableRel G.Adj]
 
-/-- Each pair represents an edge from a parent to a child. -/
-def outputGraph (E : Finset (V × V)) : SimpleGraph V where
-  Adj u v := u ≠ v ∧ ((u,v) ∈ E ∨ (v,u) ∈ E)
-  symm := ⟨fun _ _ h => ⟨h.1.symm, h.2.symm⟩⟩
-  loopless := ⟨fun _ h => h.1 rfl⟩
-
-instance (E : Finset (V × V)) : DecidableRel (outputGraph E).Adj :=
-  fun _ _ => inferInstanceAs (Decidable (_ ∧ (_ ∨ _)))
-
-/-- The edges give a spanning tree of `G` whose number of leaves satisfies `bound`. -/
-abbrev SpanningTreeWithLeaves (G : SimpleGraph V) (edges : Finset (V × V)) (bound : ℕ → Prop) : Prop :=
-  ∃ hle : outputGraph edges ≤ G,
-    let T := G.toSubgraph (outputGraph edges) hle
-    T.IsSpanning ∧ T.coe.IsTree ∧ bound (leaves T).card
-
-structure PartialTree (V : Type*) where
-  seen : Finset V
-  edges : Finset (V × V)
-
 structure PartialTree.Valid (G : SimpleGraph V) (r : V) (T : PartialTree V) : Prop where
   root : r ∈ T.seen
   edge : ∀ e ∈ T.edges, e.1 ∈ T.seen ∧ e.2 ∈ T.seen ∧ G.Adj e.1 e.2
@@ -41,9 +22,6 @@ theorem PartialTree.Valid.degree_one_of_no_children {T : PartialTree V} {r v : V
   obtain ⟨u, hu, unique⟩ := valid.child v hr seen
   exact degree_eq_one_iff_existsUnique_adj.mpr
     ⟨u, ⟨(valid.edge _ hu).2.2.ne.symm, .inr hu⟩, fun w h => unique w (h.2.resolve_left (noChild w))⟩
-
-def PartialTree.add (T : PartialTree V) (S : Finset V) (parent : V → V) : PartialTree V :=
-  ⟨T.seen ∪ S, T.edges ∪ S.image (fun v => (parent v,v))⟩
 
 omit [Fintype V] in
 private theorem graph_insert (E : Finset (V × V)) (u v : V) :
@@ -107,13 +85,6 @@ theorem PartialTree.Valid.add_valid {r : V} {T : PartialTree V} (h : T.Valid G r
     have hpar := hp v (mem_insert_self ..)
     have ha := add_one_valid ih' hv' (mem_union_left _ hpar.1) hpar.2
     simpa [PartialTree.add, image_insert, union_insert] using ha
-
-def PartialTree.expand (G : SimpleGraph V) [DecidableRel G.Adj] (T : PartialTree V) (u : V) :=
-  T.add (G.neighborFinset u \ T.seen) (fun _ => u)
-
-def replay (G : SimpleGraph V) [DecidableRel G.Adj] (r : V) : List V → PartialTree V
-  | [] => ⟨{r}, ∅⟩
-  | v :: rest => (replay G r rest).expand G v
 
 /-- Replay the expansion history while charging `n` neighborhood queries per expansion. -/
 def replayCosted (G : SimpleGraph V) [DecidableRel G.Adj] (n : ℕ) (r : V) :

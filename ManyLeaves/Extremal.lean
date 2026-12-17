@@ -7,14 +7,14 @@ open SimpleGraph
 namespace ManyLeaves
 
 /-- Uniform leaf guarantee over the paper's class of labeled n-vertex graphs. -/
-def GuaranteesLeaves (n d m : ℕ) : Prop :=
+@[expose] def GuaranteesLeaves (n d m : ℕ) : Prop :=
   ∀ (G : SimpleGraph (Fin n)) [DecidableRel G.Adj], G.Connected →
     (∀ v, d ≤ G.degree v) →
     ∃ T : G.Subgraph, T.IsSpanning ∧ T.coe.IsTree ∧ m ≤ (leaves T).card
 
 /-- The paper's ℓ(n,δ) on the feasible domain δ < n. The cap n also gives
 a total definition when the graph class is empty. -/
-noncomputable def guaranteedLeaves (n d : ℕ) : ℕ := by
+@[expose] noncomputable def guaranteedLeaves (n d : ℕ) : ℕ := by
   classical exact Nat.findGreatest (GuaranteesLeaves n d) n
 
 theorem guaranteedLeaves_spec (n d : ℕ) : GuaranteesLeaves n d (guaranteedLeaves n d) := by
@@ -69,7 +69,7 @@ private theorem neighbor_of_leaf {n : ℕ} (hn : 3 ≤ n) {F : SimpleGraph (Fin 
     exact hb (by simp [pair,eq])
 
 /-- A nonempty connected vertex set whose closed neighborhood is the entire graph. -/
-def ConnectedDominating {n : ℕ} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj]
+@[expose] def ConnectedDominating {n : ℕ} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj]
     (D : Finset (Fin n)) : Prop :=
   (∃ r, Core G r D) ∧ ∀ v, v ∈ covered G D
 

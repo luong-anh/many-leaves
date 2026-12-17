@@ -230,21 +230,6 @@ theorem constructManyLeavesTree_spec {vs : List V} (hv : ∀ v, v ∈ vs)
     ((G.toSubgraph (outputGraph _) hle).spanningCoeEquivCoeOfSpanning
       (toSubgraph.isSpanning _ hle)).isTree_iff.mp htree, hbound.trans hleaves⟩
 
-/-- A finite simple graph on `Fin n` represented by a symmetric, irreflexive
-Boolean adjacency matrix. -/
-structure AdjMatrix (n : ℕ) where
-  adj : Fin n → Fin n → Bool
-  symm : ∀ u v, adj u v = adj v u
-  loopless : ∀ v, adj v v = false
-
-def AdjMatrix.toSimpleGraph {n : ℕ} (M : AdjMatrix n) : SimpleGraph (Fin n) where
-  Adj u v := M.adj u v = true
-  symm := ⟨fun _ _ h => by rwa [M.symm]⟩
-  loopless := ⟨fun v h => by rw [M.loopless] at h; exact Bool.false_ne_true h⟩
-
-instance {n : ℕ} (M : AdjMatrix n) : DecidableRel M.toSimpleGraph.Adj :=
-  fun u v => inferInstanceAs (Decidable (M.adj u v = true))
-
 /-- Executable spanning-tree algorithm specialized to graphs on `Fin n`. -/
 def constructTreeFin {n : ℕ} (hn : 0 < n) (G : SimpleGraph (Fin n)) [DecidableRel G.Adj]
     (d : ℕ) : AlgorithmOutput (Fin n) :=

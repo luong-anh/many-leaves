@@ -31,9 +31,6 @@ theorem saturate (hC : Core G r C) (p q : ℕ) :
   have hCE : Efficient G p q C E := by unfold Efficient at *; omega
   exact mem_filter.mpr ⟨mem_univ _, he, hsub.trans hDE, hCE⟩
 
-def freshNeighbors (G : SimpleGraph V) [DecidableRel G.Adj] (C : Finset V) (w : V) : Finset V :=
-  G.neighborFinset w \ covered G C
-
 theorem coverage_gain {S : Finset V} (hCD : C ⊆ D) (hfresh : Disjoint (covered G C) S)
     (hS : S ⊆ covered G D) : (covered G C).card + S.card ≤ (covered G D).card := by
   rw [← card_union_of_disjoint hfresh]

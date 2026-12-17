@@ -8,10 +8,6 @@ namespace ManyLeaves
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {G : SimpleGraph V} [DecidableRel G.Adj]
 
-/-- The paper's Y, including leaves whose expansion found no new children. -/
-def PartialTree.leafSet (T : PartialTree V) : Finset V :=
-  T.seen.filter fun v => (outputGraph T.edges).degree v = 1
-
 private theorem add_old_degree (T : PartialTree V) (S : Finset V) (p : V → V)
     {v : V} (hv : v ∉ S) (hp : ∀ w ∈ S, p w ≠ v) :
     (outputGraph (T.add S p).edges).degree v = (outputGraph T.edges).degree v := by
