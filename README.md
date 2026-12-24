@@ -1,5 +1,7 @@
 # Many Leaves
 
+**Development is paused.** Google DeepMind has published [a Lean 4 formalization of the same paper](https://github.com/google-deepmind/formal-papers-2026/tree/8cd73ceae7ea5b64c09aafdc37ce69971b5175cc/arxiv/2609.30354) covering both the degree-seven bound and the general theorem. This repository preserves our independent implementation and the [proofs completed so far](#proof-status).
+
 A Lean 4 formalization of Sogol Jahanbekam's *Spanning Trees with Many Leaves in Graphs of Minimum Degree at Least 7*. Every finite connected simple graph on $n$ vertices with minimum degree at least seven has a spanning tree with at least $25200n/46189$ leaves. A leaf is a vertex of degree one in the tree. [Preprint, arXiv:2609.30354v1](https://arxiv.org/abs/2609.30354v1)
 
 The [local PDF](arxiv-2609.30354v1.pdf) is an unmodified copy of the preprint, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
